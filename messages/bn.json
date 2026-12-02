@@ -184,6 +184,7 @@
     "options": "আপনার পছন্দ বেছে নিন",
     "variantSoldOut": "স্টক শেষ",
     "variantUnavailable": "পাওয়া যাবে না",
+    "variantOtherCombination": "অন্য পছন্দটি বদলে যাবে",
     "sku": "এসকেইউ {sku}",
     "available": "স্টকে আছে",
     "unavailable": "স্টক শেষ",

@@ -184,6 +184,7 @@
     "options": "Choose your options",
     "variantSoldOut": "sold out",
     "variantUnavailable": "not available",
+    "variantOtherCombination": "changes the other choice",
     "sku": "SKU {sku}",
     "available": "In stock",
     "unavailable": "Sold out",

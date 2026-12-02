@@ -189,14 +189,15 @@ describe('ProductPurchase', () => {
     expect(screen.getByText('SKU SKU-3')).toBeInTheDocument()
     expect(String(replace.mock.calls.at(-1)?.[2])).toContain('variant=v3')
   })
-  it('marks sold out and unavailable combinations, and does not select unavailable ones', () => {
+  it('marks sold out values, and moves the other choice when a combination does not exist', () => {
     setup()
     expect(screen.getByRole('radio', { name: /Blue.*sold out/ })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: 'M' }))
-    const blue = screen.getByRole('radio', { name: /Blue.*not available/ })
-    expect(blue).toHaveAttribute('aria-disabled', 'true')
+    const blue = screen.getByRole('radio', { name: /Blue.*changes the other choice/ })
+    expect(blue).not.toHaveAttribute('aria-disabled')
     fireEvent.click(blue)
-    expect(screen.getByRole('radio', { name: 'Red' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('radio', { name: /Blue/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByText('SKU SKU-2')).toBeInTheDocument()
   })
   it('shows a sold out variant as sold out', () => {
     setup()

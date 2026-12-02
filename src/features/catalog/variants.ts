@@ -52,13 +52,25 @@ export function valueStatus(
   return found.some((v) => v.inStock) ? 'available' : 'sold_out'
 }
 
-/** The variant after choosing a value, or undefined when that combination does not exist. */
+/**
+ * The variant after choosing a value. When that exact combination does not exist,
+ * the closest variant that has the value is used and the other choices follow it,
+ * so every variant can be reached. Undefined only when no variant has the value.
+ */
 export function chooseValue<V extends PickableVariant>(
   variants: readonly V[],
   selection: Selection,
   optionId: string,
   valueId: string,
 ): V | undefined {
-  const found = matching(variants, { ...selection, [optionId]: valueId })
-  return found.find((v) => v.inStock) ?? found[0]
+  const exact = matching(variants, { ...selection, [optionId]: valueId })
+  if (exact.length > 0) return exact.find((v) => v.inStock) ?? exact[0]
+  const kept = Object.entries(selection)
+    .filter(([id]) => id !== optionId)
+    .map(([, value]) => value)
+  const score = (v: V) =>
+    kept.filter((id) => v.optionValueIds.includes(id)).length * 2 + (v.inStock ? 1 : 0)
+  return variants
+    .filter((v) => v.optionValueIds.includes(valueId))
+    .reduce<V | undefined>((best, v) => (!best || score(v) > score(best) ? v : best), undefined)
 }

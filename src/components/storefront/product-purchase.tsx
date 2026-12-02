@@ -200,19 +200,25 @@ type GroupProps = {
   onPick: (valueId: string) => void
 }
 
-/** One option as a radio group: arrow keys move, unavailable values are skipped. */
+/**
+ * One option as a radio group: arrow keys move. A value that does not exist with the
+ * other choices is marked, and picking it moves them to the closest variant that has it.
+ */
 function OptionGroup({ option, variants, selection, onPick }: GroupProps) {
   const t = useTranslations('Product')
   const labelId = useId()
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const statuses = option.values.map((v) => valueStatus(variants, selection, option.id, v.id))
+  const reachable = option.values.map(
+    (v) => chooseValue(variants, selection, option.id, v.id) !== undefined,
+  )
   const chosen = selection[option.id]
 
   const move = (from: number, step: 1 | -1) => {
     const n = option.values.length
     for (let k = 1; k <= n; k++) {
       const i = (from + step * k + n * k) % n
-      if (statuses[i] !== 'unavailable') {
+      if (reachable[i]) {
         refs.current[i]?.focus()
         const v = option.values[i]
         if (v) onPick(v.id)
@@ -239,7 +245,8 @@ function OptionGroup({ option, variants, selection, onPick }: GroupProps) {
         {option.values.map((value, i) => {
           const status = statuses[i]
           const checked = chosen === value.id
-          const unavailable = status === 'unavailable'
+          const otherCombination = status === 'unavailable'
+          const dead = !reachable[i]
           return (
             <button
               key={value.id}
@@ -249,10 +256,10 @@ function OptionGroup({ option, variants, selection, onPick }: GroupProps) {
               type="button"
               role="radio"
               aria-checked={checked}
-              aria-disabled={unavailable || undefined}
+              aria-disabled={dead || undefined}
               tabIndex={checked ? 0 : -1}
               onClick={() => {
-                if (!unavailable) onPick(value.id)
+                if (!dead) onPick(value.id)
               }}
               onKeyDown={(e) => onKey(e, i)}
               className={cn(
@@ -260,14 +267,18 @@ function OptionGroup({ option, variants, selection, onPick }: GroupProps) {
                 checked
                   ? 'border-accent bg-accent text-accent-foreground'
                   : 'border-border bg-background hover:border-accent',
-                unavailable &&
-                  'cursor-not-allowed text-muted-foreground opacity-80 hover:border-border',
+                otherCombination && 'border-dashed text-muted-foreground',
+                dead && 'cursor-not-allowed hover:border-border',
               )}
             >
-              <span className={unavailable ? 'line-through' : undefined}>{value.value}</span>
+              <span className={dead ? 'line-through' : undefined}>{value.value}</span>
               {status !== 'available' ? (
                 <span className="text-xs font-normal no-underline">
-                  {unavailable ? t('variantUnavailable') : t('variantSoldOut')}
+                  {dead
+                    ? t('variantUnavailable')
+                    : otherCombination
+                      ? t('variantOtherCombination')
+                      : t('variantSoldOut')}
                 </span>
               ) : null}
             </button>

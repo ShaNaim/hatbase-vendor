@@ -100,9 +100,16 @@ describe('variant selection', () => {
     expect(valueStatus(variants, sel, 'col', 'b')).toBe('sold_out')
     expect(valueStatus(variants, { size: 'm', col: 'r' }, 'col', 'b')).toBe('unavailable')
   })
-  it('chooses the variant for a changed value, or none for a missing combination', () => {
+  it('reaches every variant even when few combinations exist', () => {
+    const sparse = [v('sr', ['s', 'r'], true), v('mb', ['m', 'b'], true)]
+    const start = { size: 's', col: 'r' }
+    expect(valueStatus(sparse, start, 'size', 'm')).toBe('unavailable')
+    expect(chooseValue(sparse, start, 'size', 'm')?.id).toBe('mb')
+    expect(chooseValue(sparse, start, 'col', 'b')?.id).toBe('mb')
+  })
+  it('chooses the variant for a changed value, or none when no variant has it', () => {
     expect(chooseValue(variants, { size: 's', col: 'r' }, 'size', 'm')?.id).toBe('3')
-    expect(chooseValue(variants, { size: 'm', col: 'r' }, 'col', 'b')).toBeUndefined()
+    expect(chooseValue(variants, { size: 'm', col: 'r' }, 'col', 'zzz')).toBeUndefined()
   })
 })
 
