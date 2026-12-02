@@ -4,7 +4,7 @@ A storefront and store admin for a fictional Bangladeshi brand (handmade clay, j
 
 See `docs/PLAN.md` for the plan and `API_FEEDBACK.md` for problems found in the API.
 
-**Status: Phase 2 (access request journey).** You can ask for access (`/en/get-started`, `pnpm request-access`), sign in to the store admin (`/admin`), reveal your test keys, and fill the store with demo data (`pnpm seed:catalog`). There are no shop pages yet (Phase 3), and the admin has only a start page and the Developers page.
+**Status: Phase 3 (storefront browsing).** The shop is browsable in English and Bengali: home, shop, category, collection, product, search, store pages, policies, contact, with SEO (metadata, canonical and hreflang, JSON-LD, sitemap, robots). There is no cart or checkout yet (Phase 4), no accounts, and nothing in the admin beyond the start page and Developers.
 
 ## Run it
 
@@ -98,20 +98,41 @@ Requesting live mode, and the rest of the admin, come in later phases.
 
 ## Scripts
 
-| Script                | What it does                                                                                                                                                   |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`            | Dev server on port 3000.                                                                                                                                       |
-| `pnpm build`          | Production build, then fails if a secret key is in the bundle or a prerendered page.                                                                           |
-| `pnpm start`          | Serves the production build.                                                                                                                                   |
-| `pnpm typecheck`      | TypeScript, strict.                                                                                                                                            |
-| `pnpm lint`           | ESLint.                                                                                                                                                        |
-| `pnpm format`         | Prettier, writes files.                                                                                                                                        |
-| `pnpm test`           | Vitest.                                                                                                                                                        |
-| `pnpm request-access` | Sends Mati & Moni's access request. `--email`, `--plan`, `--business`, `--help`.                                                                               |
-| `pnpm seed:catalog`   | Fills the test environment with demo data. Safe to re-run. `--force`, `--no-images`, `--help`.                                                                 |
-| `pnpm test-recipient` | `add`, `verify` or `list` test recipients (email or WhatsApp).                                                                                                 |
-| `pnpm make:images`    | Draws the seed images into `.cache/images` (`--preview` makes a contact sheet).                                                                                |
-| `pnpm gen:api`        | Regenerates `src/lib/haatbase/schema.d.ts` from `openapi/haatbase.json`. With `API_URL` set it refreshes the snapshot from `$API_URL/docs/openapi.json` first. |
+| Script                | What it does                                                                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`            | Dev server on port 3000.                                                                                                                                                            |
+| `pnpm build`          | Production build, then fails if a secret key is in the bundle or a prerendered page.                                                                                                |
+| `pnpm start`          | Serves the production build.                                                                                                                                                        |
+| `pnpm typecheck`      | TypeScript, strict.                                                                                                                                                                 |
+| `pnpm lint`           | ESLint.                                                                                                                                                                             |
+| `pnpm format`         | Prettier, writes files.                                                                                                                                                             |
+| `pnpm test`           | Vitest.                                                                                                                                                                             |
+| `pnpm e2e`            | Playwright against a production build and the real local API (port 3101, `E2E_PORT` to change). Needs the API running and `.env.local` with a publishable key; it says so when not. |
+| `pnpm request-access` | Sends Mati & Moni's access request. `--email`, `--plan`, `--business`, `--help`.                                                                                                    |
+| `pnpm seed:catalog`   | Fills the test environment with demo data. Safe to re-run. `--force`, `--no-images`, `--help`.                                                                                      |
+| `pnpm test-recipient` | `add`, `verify` or `list` test recipients (email or WhatsApp).                                                                                                                      |
+| `pnpm make:images`    | Draws the seed images into `.cache/images` (`--preview` makes a contact sheet).                                                                                                     |
+| `pnpm gen:api`        | Regenerates `src/lib/haatbase/schema.d.ts` from `openapi/haatbase.json`. With `API_URL` set it refreshes the snapshot from `$API_URL/docs/openapi.json` first.                      |
+
+## The storefront
+
+| Path (under `/en` or `/bn`)                       | What it shows                                                                                                                                                                      |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                               | Banner, tagline, categories, collections from `src/features/catalog/config.ts`, new arrivals.                                                                                      |
+| `/shop`, `/category/[slug]`, `/collection/[slug]` | Filters (price in taka, category, in stock), sort, "Next page" / "Back to the first page" links. All of it is in the URL and works without JavaScript; invalid values are ignored. |
+| `/product/[slug]`                                 | Gallery, variant picker (choice in `?variant=`), price, stock status, SKU, related products. No add to cart until Phase 4.                                                         |
+| `/search?q=`                                      | Matching categories and a paged product list. Never indexed.                                                                                                                       |
+| `/pages/[slug]`, `/policies/[kind]`, `/contact`   | Store pages, the four policies, contact with WhatsApp click-to-chat and opening hours.                                                                                             |
+
+Notes:
+
+- **Data** comes only from the public API through `src/features/catalog/`, cached by Next with tags (`store`, `catalog`, `product:<slug>`, `category:<slug>`, `collection:<slug>`, `page:<slug>`, ready for Phase 7's webhook) and a 60 s time. Only successful answers are cached. Search results are never cached. The cache lives in `.next/cache`, so it survives a restart of `pnpm start`; with the API down, cached pages keep working (stale) and others show an error screen with a retry link. Pages render per request (they call `connection()`), so `pnpm build` never calls the API and works with no key or with the API down.
+- **Statuses:** a missing product, category, collection, page or policy is a real 404. A Next.js page cannot set a 503, so the "store paused", "maintenance" and "could not load" screens answer `200` with `noindex`.
+- **Not applied:** the store's theme colours (`theme.primaryColor`, `accentColor`) are ignored on purpose; the Mati & Moni palette is fixed and contrast-checked. `theme.removePlatformBranding` is honoured ("Powered by Haatbase" in the footer).
+- **Bengali:** text uses the API's `translations` where there are any, otherwise English with `lang="en"`. Product lists and collections have no translations (API feedback 6), so Bengali listings show English titles.
+- **Images** are plain `<img>` with the API's renditions in `srcset`, not the Next optimiser.
+- **HTML** from the API is sanitised again on the server (`sanitize-html`, strict allow-list).
+- **e2e:** `pnpm e2e` builds the site, serves it on port 3101 and drives it against the real API. Start the API first (`pnpm dev` in `haatbase-api`) and have the seeded store's publishable key in `.env.local`.
 
 ## Environment
 
@@ -130,6 +151,7 @@ All optional, so `pnpm build` works with no `.env.local`. Empty counts as unset.
 
 - `src/lib/haatbase/`: generated types and small clients. `public.ts` is browser-safe; `store-server.ts`, `admin-server.ts` and `secret.ts` import `server-only`. `secret-client.ts` is the unguarded factory that scripts use.
 - `src/lib/env/`: zod env validation, split into public and server.
+- `src/features/catalog/`: the data layer (cached API calls, error mapping) and the pure helpers (filters, variants, prices, sanitiser, JSON-LD, SEO, sitemap). `e2e/`: Playwright.
 - `src/app/[locale]/`: the storefront, English (`/en`) and Bengali (`/bn`). `src/app/admin/`: the staff panel, English only and not indexed. Its handlers live under `/admin/api/*` so the session cookies can be `Path=/admin`.
 - `src/lib/session/`: server-only staff session: cookies, `next` and Origin checks, the handler allow-list, single-flight token refresh.
 - `scripts/`: `request-access.ts`, `seed-catalog.ts` (data in `scripts/catalog/`), `test-recipient.ts`, `make-images.ts`.
