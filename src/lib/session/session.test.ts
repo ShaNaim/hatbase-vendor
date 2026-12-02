@@ -3,7 +3,7 @@ import { isForwardable, targets } from './allowlist'
 import { clearedCookies, sessionCookies } from './cookies'
 import { evaluateEnvSwitch, liveUnavailableReason } from './env-switch'
 import { isAllowedOrigin, ownOrigin } from './origin'
-import { parseProfile, profileFromAuth } from './profile'
+import { parseProfile, profileCookieValue, profileFromAuth } from './profile'
 import { createRefresher, type RefreshResult } from './refresh'
 import { safeNext } from './safe-next'
 import { withStaffToken } from './with-session'
@@ -151,6 +151,17 @@ describe('cookies', () => {
         .map((c) => c.name)
         .sort(),
     ).toEqual(['hb_at', 'hb_env', 'hb_profile', 'hb_rt'])
+  })
+  it('keeps the profile cookie under the browser limit with long Bengali names', () => {
+    const long = 'মাটি'.repeat(50)
+    const store = { ...profile.store, name: long, role: { key: 'owner', name: long } }
+    const value = profileCookieValue({
+      staff: { id: 's1', name: long, email: `${'a'.repeat(240)}@x.example` },
+      store,
+      stores: Array.from({ length: 20 }, () => store),
+    })
+    expect(encodeURIComponent(value).length).toBeLessThanOrEqual(3500)
+    expect(parseProfile(value)?.store.id).toBe('st1')
   })
   it('profile parsing refuses junk', () => {
     expect(parseProfile(undefined)).toBeNull()

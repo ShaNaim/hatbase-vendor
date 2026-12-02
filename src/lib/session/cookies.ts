@@ -8,7 +8,7 @@ import {
   REFRESH_MAX_AGE_SECONDS,
   type StaffEnv,
 } from './constants'
-import type { Profile } from './profile'
+import { profileCookieValue, type Profile } from './profile'
 
 export type CookieOptions = {
   httpOnly: true
@@ -50,7 +50,7 @@ export function sessionCookies(
     },
     {
       name: PROFILE_COOKIE,
-      value: JSON.stringify(profile),
+      value: profileCookieValue(profile),
       options: cookieOptions(REFRESH_MAX_AGE_SECONDS, opts.secure),
     },
   ]

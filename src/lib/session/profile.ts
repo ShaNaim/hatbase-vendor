@@ -36,6 +36,32 @@ export function profileFromAuth(auth: {
   }
 }
 
+/** Browsers drop a cookie above about 4096 bytes, name and attributes included. */
+const MAX_ENCODED = 3500
+const clip = (text: string, max: number) => Array.from(text).slice(0, max).join('')
+
+/**
+ * The profile cookie's value, kept under the browser's limit: a Bengali letter
+ * is nine bytes once encoded, and a dropped cookie would mean signing in forever.
+ * The other stores go first, then long names are shortened.
+ */
+export function profileCookieValue(profile: Profile): string {
+  const fits = (p: Profile) => encodeURIComponent(JSON.stringify(p)).length <= MAX_ENCODED
+  let p = profile
+  while (!fits(p) && p.stores.length > 0) p = { ...p, stores: p.stores.slice(0, -1) }
+  if (!fits(p))
+    p = {
+      ...p,
+      staff: { ...p.staff, name: clip(p.staff.name, 40) },
+      store: {
+        ...p.store,
+        name: clip(p.store.name, 60),
+        role: { ...p.store.role, name: clip(p.store.role.name, 40) },
+      },
+    }
+  return JSON.stringify(p)
+}
+
 export function parseProfile(raw: string | undefined): Profile | null {
   if (!raw) return null
   try {
