@@ -29,6 +29,8 @@ type Props = {
   categories?: { slug: string; name: string; lang: 'en' | undefined }[]
   /** Hidden form fields to carry along, such as `q`. */
   keep?: Record<string, string>
+  /** Wording for the empty state when the page has its own (search). */
+  empty?: { title: string; body: string }
 }
 
 /** Filters, the product grid and the next-page link for one list page. */
@@ -41,6 +43,7 @@ export async function ProductListing({
   fixed,
   categories,
   keep,
+  empty,
 }: Props) {
   const t = await getTranslations('Catalog')
   const base = { defaultSort, limit: PRODUCTS_PER_PAGE, ...fixed }
@@ -79,8 +82,8 @@ export async function ProductListing({
         ) : (
           <div className="kantha-card max-w-xl" role="status">
             <div className="relative">
-              <h2 className="text-xl font-bold">{t('emptyTitle')}</h2>
-              <p className="mt-1 text-muted-foreground">{t('emptyBody')}</p>
+              <h2 className="text-xl font-bold">{empty?.title ?? t('emptyTitle')}</h2>
+              <p className="mt-1 text-muted-foreground">{empty?.body ?? t('emptyBody')}</p>
               {hasFilters || startHref ? (
                 <Link
                   href={path + (keep?.q ? `?q=${encodeURIComponent(keep.q)}` : '')}

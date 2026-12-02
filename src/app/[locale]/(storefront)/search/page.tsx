@@ -75,6 +75,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
               sorts={SORTS}
               defaultSort="relevance"
               keep={{ q }}
+              empty={{ title: t('emptyTitle', { q }), body: t('emptyBody') }}
             />
           </section>
         </>
