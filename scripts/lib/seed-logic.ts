@@ -48,7 +48,7 @@ export function describePlanLimit(what: string, error: HaatbaseError): string {
 }
 
 export const NO_TRANSLATIONS_NOTE =
-  'The plan has no multi-language feature (403 FEATURE_NOT_IN_PLAN), so Bengali titles and descriptions were left out. Approve the store on Growth or higher to get them; run the seed again with --force-translations to add them later.'
+  'The plan has no multi-language feature (403 FEATURE_NOT_IN_PLAN), so Bengali titles and descriptions were left out. They need the Growth plan or higher. Running the seed again after an upgrade adds them to what it still has to create, not to what already exists.'
 
 // ------------------------------------------------------------------- retry
 
