@@ -1,0 +1,108 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource/hind-siliguri/latin-400.css';
+@import '@fontsource/hind-siliguri/latin-600.css';
+@import '@fontsource/hind-siliguri/latin-700.css';
+@import '@fontsource/hind-siliguri/bengali-400.css';
+@import '@fontsource/hind-siliguri/bengali-600.css';
+@import '@fontsource/hind-siliguri/bengali-700.css';
+
+/*
+ * Mati & Moni palette. Light theme only.
+ * Text pairs are checked for 4.5:1 contrast by src/lib/contrast.test.ts, which
+ * reads the --color-* values below: change a colour here and that test re-checks it.
+ */
+@theme {
+  --color-background: #fbf6ee; /* off-white, like unbleached cotton */
+  --color-foreground: #2e211b; /* dark clay brown */
+  --color-surface: #f1e6d3; /* jute */
+  --color-surface-foreground: #2e211b;
+  --color-muted-foreground: #6a5547; /* secondary text */
+  --color-border: #d8c6a8;
+  --color-primary: #a8431f; /* terracotta */
+  --color-primary-hover: #8d3718;
+  --color-primary-foreground: #fffaf3;
+  --color-accent: #2c3a8c; /* indigo, the stitch colour */
+  --color-accent-foreground: #fffaf3;
+  --color-footer: #232d6b; /* deep indigo */
+  --color-footer-foreground: #f6efe2;
+  --color-footer-muted: #cdd2ee;
+  --color-ring: #2c3a8c;
+  --color-destructive: #a3231f;
+
+  --font-sans: 'Hind Siliguri', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    overflow-x: clip;
+    text-rendering: optimizeLegibility;
+  }
+  /* Bengali needs more leading for its matras and conjuncts. */
+  :lang(bn) body,
+  body:lang(bn) {
+    line-height: 1.8;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  a {
+    text-underline-offset: 0.2em;
+  }
+}
+
+@layer components {
+  /* A running stitch: dashes in the indigo thread, used as a divider. */
+  .stitch {
+    height: 3px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--stitch-color, var(--color-accent)) 0 10px,
+      transparent 10px 18px
+    );
+  }
+  .stitch-v {
+    width: 3px;
+    background-image: repeating-linear-gradient(
+      180deg,
+      var(--stitch-color, var(--color-accent)) 0 10px,
+      transparent 10px 18px
+    );
+  }
+  /* A card with a stitched inner border, like the edge of a kantha. */
+  .kantha-card {
+    position: relative;
+    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+  }
+  .kantha-card::before {
+    content: '';
+    position: absolute;
+    inset: 0.5rem;
+    border: 2px dashed color-mix(in srgb, var(--color-accent) 55%, transparent);
+    border-radius: calc(var(--radius-lg) - 0.35rem);
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
