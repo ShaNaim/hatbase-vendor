@@ -23,7 +23,7 @@ Without a publishable key the home page says the store is not connected yet.
 | Script           | What it does                                                                                                                                                   |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm dev`       | Dev server on port 3000.                                                                                                                                       |
-| `pnpm build`     | Production build, then fails if a secret key is found in `.next/static`.                                                                                       |
+| `pnpm build`     | Production build, then fails if a secret key is in the bundle or a prerendered page.                                                                           |
 | `pnpm start`     | Serves the production build.                                                                                                                                   |
 | `pnpm typecheck` | TypeScript, strict.                                                                                                                                            |
 | `pnpm lint`      | ESLint.                                                                                                                                                        |

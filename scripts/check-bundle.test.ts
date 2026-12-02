@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { scanBundle } from './check-bundle'
+import { isPrerendered, scanBundle } from './check-bundle'
 
 let dir: string
 beforeEach(async () => {
@@ -37,5 +37,13 @@ describe('scanBundle', () => {
     await writeFile(path.join(dir, 'chunks', 'd.js'), 'x="custom-secret-value-123"')
     const findings = await scanBundle(dir, 'custom-secret-value-123')
     expect(findings.map((f) => f.reason)).toContain('HAATBASE_SECRET_KEY value')
+  })
+
+  it('scans prerendered pages but not the server code beside them', async () => {
+    const planted = 'sk_test_' + 'a1B2c3D4e5F6g7H8'
+    for (const name of ['en.html', 'en.rsc', 'page.js'])
+      await writeFile(path.join(dir, name), planted)
+    const findings = await scanBundle(dir, undefined, isPrerendered)
+    expect(findings.map((f) => path.basename(f.file)).sort()).toEqual(['en.html', 'en.rsc'])
   })
 })
