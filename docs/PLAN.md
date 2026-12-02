@@ -87,15 +87,16 @@ Invite acceptance and staff password reset use the API's hosted `/portal` pages;
 
 ## 4. Keys and sessions
 
-| Who                     | Credential                      | Kept in                             | Path to the API                 |
-| ----------------------- | ------------------------------- | ----------------------------------- | ------------------------------- |
-| Anyone browsing         | Publishable key                 | Public env var                      | Server-rendered pages, cached   |
-| Guest cart and checkout | Publishable key + cart token    | Cart token in browser storage       | **Browser directly to the API** |
-| Guest's order           | Order token                     | httpOnly cookie, set by our handler | Our handler (see feedback 1)    |
-| Logged-in shopper       | Customer access + refresh token | httpOnly cookies                    | Our handlers                    |
-| Staff                   | Staff access + refresh token    | httpOnly cookies, path-limited      | Our handlers                    |
-| Scripts                 | Secret **test** key             | `.env.local`, server only           | Scripts                         |
+| Who                     | Credential                      | Kept in                           | Path to the API                 |
+| ----------------------- | ------------------------------- | --------------------------------- | ------------------------------- |
+| Anyone browsing         | Publishable key                 | Public env var                    | Server-rendered pages, cached   |
+| Guest cart and checkout | Publishable key + cart token    | Cart token in browser storage     | **Browser directly to the API** |
+| Guest's order           | Order token                     | localStorage per order id, 7 days | **Browser directly to the API** |
+| Logged-in shopper       | Customer access + refresh token | httpOnly cookies                  | Our handlers                    |
+| Staff                   | Staff access + refresh token    | httpOnly cookies, path-limited    | Our handlers                    |
+| Scripts                 | Secret **test** key             | `.env.local`, server only         | Scripts                         |
 
+- **Order token, changed in Phase 4:** this row said httpOnly cookie because the API refused `X-Order-Token` in CORS (feedback 1). That is fixed in the API, so guests now go direct: the token is kept in localStorage per order id for 7 days and never put in a URL, log or cookie.
 - **Why guests go direct:** the API limits requests by caller IP. If every shopper went through our server they would share one limit, for example 30 new carts per 10 minutes for the whole shop. Logged-in shoppers have to go through our server to keep their tokens out of JavaScript (feedback 2).
 - **The secret key is not used at runtime.** The staff panel acts as the signed-in person, so the API's permissions and audit log are accurate.
 - **Handlers** forward a fixed list of method + path pairs, never an arbitrary URL. Cookies are `httpOnly`, `SameSite=Lax` and `Secure` in production. Every write also checks the `Origin` header.

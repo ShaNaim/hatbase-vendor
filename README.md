@@ -4,7 +4,7 @@ A storefront and store admin for a fictional Bangladeshi brand (handmade clay, j
 
 See `docs/PLAN.md` for the plan and `API_FEEDBACK.md` for problems found in the API.
 
-**Status: Phase 3 (storefront browsing).** The shop is browsable in English and Bengali: home, shop, category, collection, product, search, store pages, policies, contact, with SEO (metadata, canonical and hreflang, JSON-LD, sitemap, robots). There is no cart or checkout yet (Phase 4), no accounts, and nothing in the admin beyond the start page and Developers.
+**Status: Phase 4 (cart and checkout).** Add to cart, the cart with coupons, one-page checkout (cash on delivery with a WhatsApp code, or online payment), the order page, order tracking and cart recovery are built, in English and Bengali. Phase 3 (storefront browsing) is below. The shop is browsable in English and Bengali: home, shop, category, collection, product, search, store pages, policies, contact, with SEO (metadata, canonical and hreflang, JSON-LD, sitemap, robots). There are no accounts yet (Phase 5), and nothing in the admin beyond the start page and Developers.
 
 ## Run it
 
@@ -92,7 +92,11 @@ pnpm test-recipient verify --email you@example.com --code 123456
 pnpm test-recipient add --whatsapp +8801712345678     # the same for WhatsApp
 ```
 
-### 8. Later
+### 8. Let the browser come back from payment (optional)
+
+The API sends a shopper back from a payment page only to a site listed in the publishable key's **allowed origins** (API_FEEDBACK 32). Add `http://localhost:3000` (and `http://localhost:3101` for e2e) to that key in the admin. Without it the test gateway shows a neutral page; the e2e then opens the order itself.
+
+### 9. Later
 
 Requesting live mode, and the rest of the admin, come in later phases.
 
@@ -120,7 +124,7 @@ Requesting live mode, and the rest of the admin, come in later phases.
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/`                                               | Banner, tagline, categories, collections from `src/features/catalog/config.ts`, new arrivals.                                                                                      |
 | `/shop`, `/category/[slug]`, `/collection/[slug]` | Filters (price in taka, category, in stock), sort, "Next page" / "Back to the first page" links. All of it is in the URL and works without JavaScript; invalid values are ignored. |
-| `/product/[slug]`                                 | Gallery, variant picker (choice in `?variant=`), price, stock status, SKU, related products. No add to cart until Phase 4.                                                         |
+| `/product/[slug]`                                 | Gallery, variant picker (choice in `?variant=`), price, stock status, SKU, related products. Quantity 1-99 and Add to cart.                                                        |
 | `/search?q=`                                      | Matching categories and a paged product list. Never indexed.                                                                                                                       |
 | `/pages/[slug]`, `/policies/[kind]`, `/contact`   | Store pages, the four policies, contact with WhatsApp click-to-chat and opening hours.                                                                                             |
 
@@ -129,7 +133,7 @@ Notes:
 - **Data** comes only from the public API through `src/features/catalog/`, cached by Next with tags (`store`, `catalog`, `product:<slug>`, `category:<slug>`, `collection:<slug>`, `page:<slug>`, ready for Phase 7's webhook) and a 60 s time. Only successful answers are cached. Search results are never cached. The cache lives in `.next/cache`, so it survives a restart of `pnpm start`; with the API down, cached pages keep working (stale) and others show an error screen with a retry link. Pages render per request (they call `connection()`), so `pnpm build` never calls the API and works with no key or with the API down.
 - **Statuses:** a missing product, category, collection, page or policy is a real 404. A Next.js page cannot set a 503, so the "store paused", "maintenance" and "could not load" screens answer `200` with `noindex`.
 - **Not applied:** the store's theme colours (`theme.primaryColor`, `accentColor`) are ignored on purpose; the Mati & Moni palette is fixed and contrast-checked. `theme.removePlatformBranding` is honoured ("Powered by Haatbase" in the footer).
-- **Bengali:** text uses the API's `translations` where there are any, otherwise English with `lang="en"`. Product lists and collections have no translations (API feedback 6), so Bengali listings show English titles.
+- **Bengali:** text uses the API's `translations` where there are any, otherwise English with `lang="en"`. Lists, collections, breadcrumbs and cart lines carry translations now (API feedback 6, fixed); order lines do not (feedback 33).
 - **Images** are plain `<img>` with the API's renditions in `srcset`, not the Next optimiser.
 - **HTML** from the API is sanitised again on the server (`sanitize-html`, strict allow-list).
 - **e2e:** `pnpm e2e` builds the site, serves it on port 3101 and drives it against the real API. Start the API first (`pnpm dev` in `haatbase-api`) and have the seeded store's publishable key in `.env.local`.
@@ -156,3 +160,26 @@ All optional, so `pnpm build` works with no `.env.local`. Empty counts as unset.
 - `src/lib/session/`: server-only staff session: cookies, `next` and Origin checks, the handler allow-list, single-flight token refresh.
 - `scripts/`: `request-access.ts`, `seed-catalog.ts` (data in `scripts/catalog/`), `test-recipient.ts`, `make-images.ts`.
 - `messages/`: translations. A test checks both files have the same keys and placeholders.
+
+## Cart, checkout and orders (Phase 4)
+
+| Path (under `/en` or `/bn`) | What it does                                                                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/cart`                     | Lines, quantity steppers, coupon, warnings (sold out, price changed, unavailable), totals exactly as the API sends them. Checkout only when the cart is `ok`.           |
+| `/checkout`                 | Contact (phone in E.164: `01712345678` and Bengali digits are converted), address with a 64-district select, delivery options for the district, payment, note, summary. |
+| `/order/[id]`               | Status, items, totals, address, timeline, shipments, invoice PDF, the cash-on-delivery code box, payment retry. Not indexed, never cached.                              |
+| `/track`                    | Order number plus phone. Every mismatch is the same "not found".                                                                                                        |
+| `/recover?token=`           | Cart recovery link from an email. Needs a button press; the token leaves the address bar at once.                                                                       |
+
+How it works:
+
+- **Browser to API directly** with the publishable key (rate limits are per IP, so nothing is proxied). The guest **cart token** is in localStorage, keyed by publishable key, made on the first add (once, even across tabs), dropped when the API no longer knows it, and shared between tabs. A visitor who never adds anything makes no cart request.
+- **Order token:** the guest access token from checkout is kept per order id in localStorage for 7 days and pruned. It is never in a URL, log or cookie. Another device uses `/track`.
+- **`Idempotency-Key`:** one UUID per attempt, kept in sessionStorage with a fingerprint of the request. The same request after a lost connection, timeout or 5xx re-sends the same key (the API answers with the order it already made); a changed request or a definite 4xx gets a new key. A double click sends once. After a reload the form and key come back, and if the cart is gone but the attempt is stored, "Finish my earlier order" replays it.
+- **The one sum we do:** the checkout summary adds the chosen delivery to the cart total (the API documents `grandTotal` = cart total + shipping). Everywhere else money is only formatted.
+- **Online payment:** the shopper is sent to `payment.redirectUrl` only if it is http(s); the order page polls for up to 90 seconds after the return. The local API has a test gateway (`/v1/test-gateway/...`), which the e2e uses.
+- **Code in test mode:** codes reach only verified test recipients (API_FEEDBACK 11). The local WhatsApp provider is a dev sink: the message arrives in Mailpit (<http://localhost:8025>) addressed to `<digits>@whatsapp.devsink.local`.
+
+### e2e for checkout
+
+`pnpm e2e` needs the API **and worker**. It adds to cart, changes quantities, uses `WELCOME10`, checks out to Dhaka with cash on delivery, pays on the test gateway, tracks an order, cuts the connection during checkout and checks there is one order, and checks 360 px layouts. The cash-on-delivery **code** step needs a verified test recipient: run `pnpm test-recipient add --whatsapp +8801700000001`, read the code in Mailpit (to `8801700000001@whatsapp.devsink.local`), `pnpm test-recipient verify ...`, then run `E2E_TEST_PHONE=+8801700000001 pnpm e2e`. Without `E2E_TEST_PHONE` that one step is skipped with a message. No secret key is needed in `.env.local`; pass it as a process variable to `pnpm test-recipient` only. The API allows 30 new carts and 60 checkouts per IP per 10 minutes, and e2e leaves orders in the test environment.
