@@ -16,7 +16,14 @@ const nextConfig: NextConfig = {
     return [
       { source: '/:path*', headers: securityHeaders },
       // Belt and braces next to the robots meta tag: never index the staff panel.
-      { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] },
+      {
+        source: '/admin/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          // Staff pages and handlers are about one person's session: nothing may cache them.
+          { key: 'Cache-Control', value: 'no-store' },
+        ],
+      },
     ]
   },
 }
