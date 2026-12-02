@@ -311,12 +311,17 @@ test('online payment on the test gateway, and failing then retrying', async ({ p
   await page.goto('/en/checkout')
   await fillCheckout(page)
   await page.getByRole('radio', { name: /Pay online/ }).check()
-  const placed = page.waitForResponse(
-    (r) => r.url().endsWith('/v1/store/checkout') && r.request().method() === 'POST',
-  )
+  // Take the order id from the answer before the page leaves for the gateway.
+  const placed = new Promise<string>((resolve) => {
+    void page.route('**/v1/store/checkout', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.json()) as { data: { order: { id: string } } }
+      resolve(body.data.order.id)
+      await route.fulfill({ response })
+    })
+  })
   await page.getByRole('button', { name: 'Place order' }).click()
-  const orderId = ((await (await placed).json()) as { data: { order: { id: string } } }).data.order
-    .id
+  const orderId = await placed
   // The shopper is sent to the gateway (a plain http page of the API's test provider).
   await page.waitForURL(/\/v1\/test-gateway\/checkout\//)
   await page.getByRole('button', { name: 'Fail' }).click()
