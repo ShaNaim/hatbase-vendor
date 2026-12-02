@@ -84,30 +84,40 @@ async function callRefresh(refreshToken: string): Promise<RefreshResult<AuthSess
 export const refreshSession = createRefresher<AuthSession>(callRefresh)
 
 /** Best effort: the caller clears cookies whether this works or not. */
-export async function apiLogout(accessToken: string): Promise<boolean> {
+export async function apiLogout(accessToken: string): Promise<{ status: number }> {
   try {
     const response = await fetch(`${publicEnv.apiUrl}/v1/admin/auth/logout`, {
       method: 'POST',
       headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
       cache: 'no-store',
     })
-    return response.ok
+    return { status: response.status }
   } catch {
-    return false
+    return { status: 502 }
   }
 }
 
-/** `GET /v1/admin/auth/me`, for the checks a handler makes before changing something. */
-export async function apiMe(accessToken: string, env: 'test' | 'live') {
-  const response = await fetch(`${publicEnv.apiUrl}/v1/admin/auth/me`, {
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      'haatbase-env': env,
-      accept: 'application/json',
-    },
-    cache: 'no-store',
-  })
-  return { status: response.status, body: await readJson(response) }
+/**
+ * `GET /v1/admin/auth/me`, for the checks a handler makes before changing something.
+ * Never throws: the caller may hold freshly rotated tokens that must still reach the browser.
+ */
+export async function apiMe(
+  accessToken: string,
+  env: 'test' | 'live',
+): Promise<{ status: number; body: unknown }> {
+  try {
+    const response = await fetch(`${publicEnv.apiUrl}/v1/admin/auth/me`, {
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        'haatbase-env': env,
+        accept: 'application/json',
+      },
+      cache: 'no-store',
+    })
+    return { status: response.status, body: await readJson(response) }
+  } catch {
+    return { status: 502, body: undefined }
+  }
 }
 
 export { HaatbaseError }

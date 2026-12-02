@@ -167,6 +167,17 @@ describe('logout handler', () => {
     ])
     for (const c of set) expect(c).toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/i)
   })
+  it('renews an expired session first so the API can revoke it', async () => {
+    const calls = mockApi({
+      'POST /v1/admin/auth/refresh': () => ok(authBody(7)),
+      'POST /v1/admin/auth/logout': () => ok({ ok: true }),
+    })
+    const res = await logout(req('/admin/api/logout', { cookies: { hb_rt: 'RT-IDLE' } }))
+    expect(await res.json()).toEqual({ ok: true, revoked: true })
+    const sent = calls.find((c) => c.url.endsWith('/auth/logout'))!
+    expect((sent.init!.headers as Record<string, string>).authorization).toBe('Bearer ACCESS-7')
+    for (const c of res.headers.getSetCookie()) expect(c).not.toMatch(/ACCESS|REFRESH/)
+  })
   it('refuses a cross-origin POST', async () => {
     const res = await logout(req('/admin/api/logout', { origin: 'https://evil.example' }))
     expect(res.status).toBe(403)
@@ -245,6 +256,19 @@ describe('refresh handler (GET)', () => {
 })
 
 describe('env handler', () => {
+  it('keeps renewed cookies when the status check cannot be made', async () => {
+    mockApi({
+      'POST /v1/admin/auth/refresh': () => ok(authBody(8)),
+      'GET /v1/admin/auth/me': () => {
+        throw new TypeError('down')
+      },
+    })
+    const res = await switchEnv(
+      req('/admin/api/env', { body: { env: 'live' }, cookies: { hb_rt: 'RT-ENV' } }),
+    )
+    expect(res.status).toBe(502)
+    expect(res.headers.getSetCookie().join()).toContain('hb_rt=REFRESH-8')
+  })
   const me = (status: string) => ok({ data: { store: { liveModeStatus: status } } })
   it('refuses live unless approved', async () => {
     mockApi({ 'GET /v1/admin/auth/me': () => me('requested') })
