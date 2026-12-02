@@ -1,0 +1,79 @@
+import type { StoreApi } from '@/features/cart/api'
+import { describeError, type ErrorView } from '@/features/cart/errors'
+import type { CheckoutBody, CheckoutResult } from '@/features/cart/types'
+import { HaatbaseError } from '@/lib/haatbase/errors'
+import { isUncertain, stableStringify, type AttemptStore } from './idempotency'
+
+export type PlaceOutcome =
+  | { kind: 'placed'; result: CheckoutResult }
+  /** A definite "no": nothing was ordered and the key is spent. */
+  | { kind: 'rejected'; view: ErrorView; status: number }
+  /** We do not know. The same request can be sent again with the same key: it cannot order twice. */
+  | { kind: 'uncertain'; view: ErrorView }
+
+type Deps = {
+  api: Pick<StoreApi, 'checkout'>
+  attempts: AttemptStore
+  cartToken: () => string | null
+}
+
+/**
+ * Sends the checkout request with the right `Idempotency-Key`.
+ *
+ * While a request is on its way a second call returns that same promise instead of
+ * sending another (a double click, Enter then click). `cartSignature` describes what
+ * is in the cart, so a changed cart gets a new key.
+ */
+export function createOrderPlacer(deps: Deps) {
+  let inflight: Promise<PlaceOutcome> | null = null
+
+  async function run(body: CheckoutBody, cartSignature: string): Promise<PlaceOutcome> {
+    const token = deps.cartToken()
+    if (!token) {
+      return { kind: 'rejected', view: { key: 'cartGone', kind: 'cart' }, status: 404 }
+    }
+    const attempt = deps.attempts.begin(stableStringify({ body, cart: cartSignature }))
+    try {
+      const result = await deps.api.checkout(token, attempt.key, body)
+      deps.attempts.finish()
+      return { kind: 'placed', result }
+    } catch (error) {
+      if (!(error instanceof HaatbaseError)) {
+        // Anything we did not expect: we cannot be sure nothing happened.
+        return { kind: 'uncertain', view: describeError(error) }
+      }
+      const view = describeError(error)
+      if (isUncertain(error)) return { kind: 'uncertain', view }
+      deps.attempts.finish()
+      return { kind: 'rejected', view, status: error.status }
+    }
+  }
+
+  return {
+    place(body: CheckoutBody, cartSignature: string): Promise<PlaceOutcome> {
+      if (inflight) return inflight
+      inflight = run(body, cartSignature).finally(() => {
+        inflight = null
+      })
+      return inflight
+    },
+    get busy() {
+      return inflight !== null
+    },
+  }
+}
+
+/** What is in the cart, as text: a change of items, quantities, price or coupon gives a new key. */
+export function cartSignature(cart: {
+  id: string
+  items: { id: string; variantId: string; quantity: number; unitPrice: number }[]
+  totals: { grandTotal: number }
+  coupon: { code: string | null } | null
+}): string {
+  return stableStringify({
+    id: cart.id,
+    items: cart.items.map((i) => [i.id, i.variantId, i.quantity, i.unitPrice]),
+    total: cart.totals.grandTotal,
+    coupon: cart.coupon?.code ?? null,
+  })
+}
