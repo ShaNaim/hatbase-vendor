@@ -15,6 +15,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // A cart, a checkout, an order, tracking and cart recovery belong to one shopper: no cache
+      // (browser, proxy or CDN) may keep them, and search engines must not index them.
+      {
+        source: '/:locale(en|bn)/:page(cart|checkout|order|track|recover)/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+        ],
+      },
       // Belt and braces next to the robots meta tag: never index the staff panel.
       {
         source: '/admin/:path*',
