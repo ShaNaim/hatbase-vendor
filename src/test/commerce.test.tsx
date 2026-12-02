@@ -688,7 +688,7 @@ describe('TrackForm', () => {
 
 describe('RecoverView', () => {
   it('waits for a button press, removes the token from the address, then stores the new cart token', async () => {
-    window.history.replaceState(null, '', '/en/recover?token=abc123')
+    window.history.replaceState(null, '', '/en/cart/recover?token=abc123')
     const recover = vi.fn().mockResolvedValue({ cart: cartOf(), token: 'fresh' })
     const h = harness(null, { recover })
     render(h.wrap(<RecoverView />))
@@ -701,7 +701,7 @@ describe('RecoverView', () => {
     expect(state.push).toHaveBeenCalledWith('/cart')
   })
   it('explains a link that was used already', async () => {
-    window.history.replaceState(null, '', '/en/recover?token=used')
+    window.history.replaceState(null, '', '/en/cart/recover?token=used')
     const h = harness(null, {
       recover: vi.fn().mockRejectedValue(err(400, 'RECOVERY_TOKEN_INVALID')),
     })
@@ -711,7 +711,7 @@ describe('RecoverView', () => {
     expect(h.tokens.get()).toBeNull()
   })
   it('says there is nothing to restore when the token is missing', async () => {
-    window.history.replaceState(null, '', '/en/recover')
+    window.history.replaceState(null, '', '/en/cart/recover')
     const h = harness(null)
     render(h.wrap(<RecoverView />))
     expect(await screen.findByText('This link has no cart in it')).toBeInTheDocument()

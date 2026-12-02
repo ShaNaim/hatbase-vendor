@@ -415,7 +415,7 @@ test('mobile: checkout has no horizontal scroll and every target is 44px', async
 })
 
 test('shopper pages are not indexable and are not cached', async ({ request }) => {
-  for (const path of ['cart', 'checkout', 'track', 'recover']) {
+  for (const path of ['cart', 'checkout', 'track', 'cart/recover']) {
     for (const locale of ['en', 'bn']) {
       const res = await request.get(`/${locale}/${path}`)
       expect(res.status()).toBe(200)
@@ -425,7 +425,7 @@ test('shopper pages are not indexable and are not cached', async ({ request }) =
     }
   }
   const robots = await (await request.get('/robots.txt')).text()
-  for (const path of ['cart', 'checkout', 'order', 'track', 'recover'])
+  for (const path of ['cart', 'checkout', 'order', 'track'])
     expect(robots).toContain(`Disallow: /en/${path}`)
   const sitemap = await (await request.get('/sitemap.xml')).text()
   expect(sitemap).not.toMatch(/\/(cart|checkout|order|track|recover)/)

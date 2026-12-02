@@ -169,7 +169,7 @@ All optional, so `pnpm build` works with no `.env.local`. Empty counts as unset.
 | `/checkout`                 | Contact (phone in E.164: `01712345678` and Bengali digits are converted), address with a 64-district select, delivery options for the district, payment, note, summary. |
 | `/order/[id]`               | Status, items, totals, address, timeline, shipments, invoice PDF, the cash-on-delivery code box, payment retry. Not indexed, never cached.                              |
 | `/track`                    | Order number plus phone. Every mismatch is the same "not found".                                                                                                        |
-| `/recover?token=`           | Cart recovery link from an email. Needs a button press; the token leaves the address bar at once.                                                                       |
+| `/cart/recover?token=`      | Cart recovery link from an email. Needs a button press; the token leaves the address bar at once.                                                                       |
 
 How it works:
 

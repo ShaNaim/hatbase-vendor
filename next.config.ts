@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
       // A cart, a checkout, an order, tracking and cart recovery belong to one shopper: no cache
       // (browser, proxy or CDN) may keep them, and search engines must not index them.
       {
-        source: '/:locale(en|bn)/:page(cart|checkout|order|track|recover)/:path*',
+        source: '/:locale(en|bn)/:page(cart|checkout|order|track)/:path*',
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
           { key: 'Cache-Control', value: 'private, no-store, max-age=0' },

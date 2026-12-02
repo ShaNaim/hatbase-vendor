@@ -3,7 +3,7 @@ import { publicEnv } from '@/lib/env/public'
 import { routing } from '@/i18n/routing'
 
 /** Pages about one shopper or one order: never indexed, never crawled. */
-export const PRIVATE_PAGES = ['cart', 'checkout', 'order', 'track', 'recover'] as const
+export const PRIVATE_PAGES = ['cart', 'checkout', 'order', 'track'] as const
 
 export default function robots(): MetadataRoute.Robots {
   return {
