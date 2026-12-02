@@ -2,7 +2,8 @@ import type { Locale } from '@/i18n/routing'
 
 const BENGALI_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'] as const
 
-function localiseDigits(text: string, locale: Locale): string {
+/** Swaps 0-9 for Bengali digits in `bn`; leaves everything else alone. */
+export function localiseDigits(text: string, locale: Locale): string {
   if (locale !== 'bn') return text
   return text.replace(/\d/g, (d) => BENGALI_DIGITS[Number(d)] as string)
 }
