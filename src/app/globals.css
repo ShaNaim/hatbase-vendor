@@ -106,3 +106,56 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Text from the API (pages, policies, product descriptions). */
+@layer components {
+  .prose-store {
+    max-width: 65ch;
+    overflow-wrap: anywhere;
+  }
+  .prose-store > * + * {
+    margin-top: 1rem;
+  }
+  .prose-store h2 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.3;
+    margin-top: 2rem;
+  }
+  .prose-store h3,
+  .prose-store h4 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-top: 1.5rem;
+  }
+  .prose-store ul,
+  .prose-store ol {
+    padding-inline-start: 1.5rem;
+  }
+  .prose-store ul {
+    list-style: disc;
+  }
+  .prose-store ol {
+    list-style: decimal;
+  }
+  .prose-store a {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+  .prose-store blockquote {
+    border-inline-start: 3px solid var(--color-border);
+    padding-inline-start: 1rem;
+    color: var(--color-muted-foreground);
+  }
+  .prose-store table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+  .prose-store th,
+  .prose-store td {
+    border: 1px solid var(--color-border);
+    padding: 0.5rem 0.75rem;
+    text-align: start;
+  }
+}

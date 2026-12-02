@@ -23,9 +23,6 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
       template: `%s | ${(await getTranslations({ locale, namespace: 'Common' }))('brand')}`,
     },
     description: t('description'),
-    alternates: {
-      languages: Object.fromEntries(routing.locales.map((l) => [l, `/${l}`])),
-    },
   }
 }
 

@@ -65,3 +65,24 @@ export function textToParagraphsHtml(text: string): string {
 export function sanitizeLocalisedBody(text: string): string {
   return /<[a-z][\s\S]*>/i.test(text) ? sanitizeStoreHtml(text) : textToParagraphsHtml(text)
 }
+
+/** Plain text from HTML, collapsed to single spaces, for meta descriptions and JSON-LD. */
+export function htmlToText(html: string | null | undefined): string {
+  if (!html) return ''
+  return sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} })
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Cuts text to `max` characters on a word boundary, adding an ellipsis. */
+export function truncate(text: string, max = 160): string {
+  if (text.length <= max) return text
+  const cut = text.slice(0, max - 1)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`
+}

@@ -1,14 +1,46 @@
-import { useTranslations } from 'next-intl'
-import { setRequestLocale } from 'next-intl/server'
-import { use } from 'react'
+import type { Metadata } from 'next'
+import { getLocale, getTranslations, setRequestLocale } from 'next-intl/server'
+import { AnnouncementBar } from '@/components/storefront/announcement-bar'
 import { SiteFooter } from '@/components/storefront/site-footer'
 import { SiteHeader } from '@/components/storefront/site-header'
+import { CatalogErrorScreen } from '@/components/storefront/status-screen'
+import { getCategories, getStoreInfo } from '@/features/catalog/api'
+import { localise } from '@/features/catalog/localise'
+import { buildNav } from '@/features/catalog/nav'
+import { isLocale, type Locale } from '@/i18n/routing'
 
 type Props = { children: React.ReactNode; params: Promise<{ locale: string }> }
 
-export default function StorefrontLayout({ children, params }: Props) {
-  setRequestLocale(use(params).locale)
-  const t = useTranslations('Common')
+/** A store that is down, paused or not connected must stay out of search results. */
+export async function generateMetadata(): Promise<Metadata> {
+  const info = await getStoreInfo()
+  const hidden = !info.ok ? info.error.kind !== 'not_found' : info.data.maintenanceMode
+  return hidden ? { robots: { index: false, follow: false } } : {}
+}
+
+export default async function StorefrontLayout({ children, params }: Props) {
+  const { locale: rawLocale } = await params
+  setRequestLocale(rawLocale)
+  const locale = (isLocale(rawLocale) ? rawLocale : await getLocale()) as Locale
+  const [t, infoResult, categoriesResult] = await Promise.all([
+    getTranslations('Common'),
+    getStoreInfo(),
+    getCategories(),
+  ])
+
+  // Only these two take over the whole site. Other failures (no key, API down)
+  // leave the plain shell so each page can explain itself.
+  const blocked =
+    (!infoResult.ok &&
+      (infoResult.error.kind === 'suspended' || infoResult.error.kind === 'maintenance')) ||
+    (infoResult.ok && infoResult.data.maintenanceMode)
+  const info = infoResult.ok ? infoResult.data : undefined
+  const nav = categoriesResult.ok && !blocked ? buildNav(categoriesResult.data, locale) : []
+
+  const bar = info?.announcementBar
+  const announcement =
+    info && bar?.enabled ? localise(info.translations, locale, 'announcement', bar.text) : null
+
   return (
     <>
       <a
@@ -17,11 +49,22 @@ export default function StorefrontLayout({ children, params }: Props) {
       >
         {t('skipToContent')}
       </a>
-      <SiteHeader />
+      {announcement && !blocked ? <AnnouncementBar text={announcement} url={bar?.url} /> : null}
+      <SiteHeader {...(info ? { name: info.name, logo: info.logo } : {})} categories={nav} />
       <main id="main" className="flex-1">
-        {children}
+        {blocked ? (
+          <CatalogErrorScreen
+            error={
+              infoResult.ok || infoResult.error.kind === 'maintenance'
+                ? { kind: 'maintenance' }
+                : infoResult.error
+            }
+          />
+        ) : (
+          children
+        )}
       </main>
-      <SiteFooter />
+      <SiteFooter info={blocked ? undefined : info} />
     </>
   )
 }

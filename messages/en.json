@@ -5,13 +5,25 @@
   },
   "Common": {
     "brand": "Mati & Moni",
-    "skipToContent": "Skip to main content"
+    "skipToContent": "Skip to main content",
+    "poweredBy": "Powered by Haatbase",
+    "breadcrumb": "Breadcrumb",
+    "home": "Home"
   },
   "Nav": {
     "primary": "Main navigation",
     "home": "Home",
     "openMenu": "Open menu",
-    "closeMenu": "Close menu"
+    "closeMenu": "Close menu",
+    "shop": "Shop",
+    "search": "Search",
+    "searchLabel": "Search the shop",
+    "searchPlaceholder": "Search products",
+    "searchButton": "Search",
+    "categories": "Categories",
+    "allProducts": "All products",
+    "viewAll": "All {name}",
+    "contact": "Contact"
   },
   "Language": {
     "label": "Language",
@@ -20,26 +32,26 @@
     "bn": "বাংলা"
   },
   "Footer": {
-    "tagline": "Clay, jute and kantha, made by hand.",
     "demoNote": "This is a demo store. It is built on the Haatbase API to show how a vendor can use it. Nothing here is for sale.",
-    "copyright": "© {year} Mati & Moni. Built on Haatbase."
+    "policies": "Policies",
+    "pages": "Pages",
+    "contact": "Contact",
+    "follow": "Follow us",
+    "hours": "Opening hours",
+    "closed": "closed",
+    "returns": "Returns",
+    "shipping": "Shipping",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "contactUs": "Contact us",
+    "copyrightShort": "© {year} {name}."
   },
   "Home": {
-    "eyebrow": "Handmade in Bangladesh",
-    "title": "Clay, jute and kantha for the home",
-    "lead": "Mati & Moni brings together pots shaped from river clay, jute woven by hand and nakshi kantha stitched slowly, stitch by stitch.",
-    "opensLaterTitle": "The shop opens later",
-    "opensLaterBody": "We are still getting things ready. Products will appear here once the catalogue is in place.",
-    "notConnectedTitle": "The store is not connected yet",
-    "notConnectedBody": "This site has no API key yet, so it cannot load any products. Add one to .env.local to connect it.",
-    "craftsHeading": "What we make",
-    "clayTitle": "Clay",
-    "clayBody": "Pots, bowls and lamps shaped and fired by village potters.",
-    "juteTitle": "Jute",
-    "juteBody": "Baskets, mats and wall pieces woven from golden jute.",
-    "kanthaTitle": "Nakshi kantha",
-    "kanthaBody": "Quilts and cushions embroidered with stories, one running stitch at a time.",
-    "notConnectedGetStarted": "Ask for access"
+    "shopAll": "Shop all products",
+    "newArrivals": "New arrivals",
+    "shopByCategory": "Shop by category",
+    "viewAll": "View all",
+    "bannerFallbackAlt": "Mati & Moni"
   },
   "NotFound": {
     "title": "We could not find that page",
@@ -114,5 +126,114 @@
       "another": "Send another request",
       "home": "Back to the home page"
     }
+  },
+  "Status": {
+    "notConnectedTitle": "The store is not connected yet",
+    "notConnectedBody": "This site has no working API key, so it cannot load any products. Add a publishable key to .env.local to connect it.",
+    "notConnectedGetStarted": "Ask for access",
+    "suspendedTitle": "This store is not available",
+    "suspendedBody": "The shop is paused at the moment. Please come back later.",
+    "maintenanceTitle": "We will be back soon",
+    "maintenanceBody": "The shop is being updated. Please come back in a little while.",
+    "unavailableTitle": "We could not load this page",
+    "unavailableBody": "The shop could not be reached just now. Nothing is lost. Please try again in a moment.",
+    "rateLimitedTitle": "Too many requests",
+    "rateLimitedBody": "Please wait a little and try again.",
+    "retry": "Try again",
+    "reference": "Reference: {id}"
+  },
+  "Catalog": {
+    "shopTitle": "Shop",
+    "shopLead": "Everything in the shop, newest first.",
+    "collection": "Collection",
+    "category": "Category",
+    "subcategories": "Browse {name}",
+    "filters": "Filter and sort",
+    "price": "Price in taka",
+    "priceMin": "From",
+    "priceMax": "To",
+    "categoryFilter": "Category",
+    "allCategories": "All categories",
+    "inStockOnly": "In stock only",
+    "sortBy": "Sort by",
+    "apply": "Apply",
+    "clear": "Clear filters",
+    "sort": {
+      "relevance": "Best match",
+      "newest": "Newest",
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low",
+      "title": "Name: A to Z",
+      "position": "Recommended"
+    },
+    "emptyTitle": "No products match",
+    "emptyBody": "Try removing a filter or searching for something else.",
+    "pages": "Pages of products",
+    "next": "Next page",
+    "backToStart": "Back to the first page",
+    "from": "From {price}",
+    "was": "was {price}",
+    "soldOut": "Sold out",
+    "inStock": "In stock",
+    "productCount": "{count, plural, one {# product shown} other {# products shown}}",
+    "productList": "Products"
+  },
+  "Product": {
+    "gallery": "Product pictures",
+    "showImage": "Show picture {n} of {total}",
+    "options": "Choose your options",
+    "variantSoldOut": "sold out",
+    "variantUnavailable": "not available",
+    "sku": "SKU {sku}",
+    "available": "In stock",
+    "unavailable": "Sold out",
+    "selected": "Selected: {title}",
+    "from": "From {price}",
+    "description": "About this product",
+    "related": "You may also like",
+    "orderingLater": "Ordering is not open in this demo yet.",
+    "categories": "Found in",
+    "wasPrice": "was {price}"
+  },
+  "Search": {
+    "title": "Search",
+    "label": "Search the shop",
+    "placeholder": "Search products",
+    "button": "Search",
+    "resultsFor": "Results for “{q}”",
+    "prompt": "Type what you are looking for.",
+    "emptyTitle": "Nothing matched “{q}”",
+    "emptyBody": "Check the spelling or try a shorter word.",
+    "categories": "Categories",
+    "products": "Products"
+  },
+  "Policies": {
+    "returns": "Returns",
+    "shipping": "Shipping",
+    "privacy": "Privacy",
+    "terms": "Terms"
+  },
+  "Contact": {
+    "title": "Contact",
+    "lead": "We would love to hear from you.",
+    "whatsapp": "Chat on WhatsApp",
+    "phone": "Call us",
+    "email": "Email us",
+    "address": "Address",
+    "map": "Open in maps",
+    "hours": "Opening hours",
+    "closed": "Closed",
+    "social": "Follow us",
+    "none": "No contact details have been added yet."
+  },
+  "Days": {
+    "mon": "Mon",
+    "tue": "Tue",
+    "wed": "Wed",
+    "thu": "Thu",
+    "fri": "Fri",
+    "sat": "Sat",
+    "sun": "Sun",
+    "range": "{from} to {to}"
   }
 }

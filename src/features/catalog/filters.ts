@@ -28,6 +28,8 @@ export type ListFilters = {
 export type ParseOptions = {
   /** Sorts this page offers. Others are ignored. */
   sorts: readonly Sort[]
+  /** A sort equal to this is the same as no sort in the URL. */
+  defaultSort?: Sort
   /** When given, `category` is kept only if it is one of these slugs. */
   categorySlugs?: ReadonlySet<string>
 }
@@ -59,7 +61,10 @@ export function parseFilters(params: RawParams, options: ParseOptions): ListFilt
     minTaka: min,
     maxTaka: max,
     inStock: first(params.stock) === '1',
-    sort: sort && (options.sorts as readonly string[]).includes(sort) ? (sort as Sort) : undefined,
+    sort:
+      sort && sort !== options.defaultSort && (options.sorts as readonly string[]).includes(sort)
+        ? (sort as Sort)
+        : undefined,
     cursor: cursor && CURSOR.test(cursor) ? cursor : undefined,
     q: q ? q : undefined,
   }

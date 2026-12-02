@@ -5,9 +5,12 @@ import { Menu, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Link, usePathname } from '@/i18n/navigation'
 import { Button } from '@/components/ui/button'
-import { navItems } from './nav'
+import type { NavCategory } from '@/features/catalog/nav'
 
-export function MobileNav() {
+const itemClass =
+  'flex min-h-12 items-center text-lg font-semibold no-underline aria-[current=page]:text-primary'
+
+export function MobileNav({ categories }: { categories: NavCategory[] }) {
   const t = useTranslations('Nav')
   const pathname = usePathname()
   // The menu is open only for the page it was opened on, so navigating closes it.
@@ -28,7 +31,7 @@ export function MobileNav() {
   }, [open])
 
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <Button
         variant="ghost"
         size="icon"
@@ -43,18 +46,53 @@ export function MobileNav() {
         id={panelId}
         aria-label={t('primary')}
         hidden={!open}
-        className="absolute inset-x-0 top-full z-20 border-b border-border bg-background px-4 pb-3"
+        className="absolute inset-x-0 top-full z-20 max-h-[80vh] overflow-y-auto border-b border-border bg-background px-4 pb-3"
       >
         <ul>
-          {navItems.map((item) => (
-            <li key={item.key}>
+          <li>
+            <Link
+              href="/"
+              aria-current={pathname === '/' ? 'page' : undefined}
+              className={itemClass}
+            >
+              {t('home')}
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/shop"
+              aria-current={pathname === '/shop' ? 'page' : undefined}
+              className={itemClass}
+            >
+              {t('allProducts')}
+            </Link>
+          </li>
+          {categories.map((c) => (
+            <li key={c.slug}>
               <Link
-                href={item.href}
-                aria-current={pathname === item.href ? 'page' : undefined}
-                className="flex min-h-12 items-center text-lg font-semibold no-underline aria-[current=page]:text-primary"
+                href={`/category/${c.slug}`}
+                lang={c.lang}
+                aria-current={pathname === `/category/${c.slug}` ? 'page' : undefined}
+                className={itemClass}
               >
-                {t(item.key)}
+                {c.name}
               </Link>
+              {c.children.length > 0 ? (
+                <ul className="ms-4 border-s-2 border-border ps-3">
+                  {c.children.map((child) => (
+                    <li key={child.slug}>
+                      <Link
+                        href={`/category/${child.slug}`}
+                        lang={child.lang}
+                        aria-current={pathname === `/category/${child.slug}` ? 'page' : undefined}
+                        className="flex min-h-11 items-center no-underline aria-[current=page]:text-primary"
+                      >
+                        {child.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </li>
           ))}
         </ul>
