@@ -19,6 +19,7 @@ import {
 import { variantPriceView } from '@/features/catalog/price'
 import type { Locale } from '@/i18n/routing'
 import { cn } from '@/lib/utils'
+import { AddToCart } from '@/components/commerce/add-to-cart'
 import { StoreImage } from './store-image'
 
 type Img = {
@@ -178,9 +179,7 @@ export function ProductPurchase({
           </div>
         ) : null}
 
-        <p className="mt-6 rounded-md bg-surface px-4 py-3 text-muted-foreground">
-          {t('orderingLater')}
-        </p>
+        <AddToCart variantId={variant.id} inStock={variant.inStock} productTitle={productTitle} />
         {description}
       </div>
     </div>

@@ -7,6 +7,7 @@ import { CatalogErrorScreen } from '@/components/storefront/status-screen'
 import { getCategories, getStoreInfo } from '@/features/catalog/api'
 import { localise } from '@/features/catalog/localise'
 import { buildNav } from '@/features/catalog/nav'
+import { CartProvider } from '@/features/cart/provider'
 import { isLocale, type Locale } from '@/i18n/routing'
 
 type Props = { children: React.ReactNode; params: Promise<{ locale: string }> }
@@ -42,7 +43,7 @@ export default async function StorefrontLayout({ children, params }: Props) {
     info && bar?.enabled ? localise(info.translations, locale, 'announcement', bar.text) : null
 
   return (
-    <>
+    <CartProvider>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-accent focus:px-4 focus:font-semibold focus:text-accent-foreground"
@@ -65,6 +66,6 @@ export default async function StorefrontLayout({ children, params }: Props) {
         )}
       </main>
       <SiteFooter info={blocked ? undefined : info} />
-    </>
+    </CartProvider>
   )
 }

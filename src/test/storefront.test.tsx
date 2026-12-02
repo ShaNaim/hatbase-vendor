@@ -202,9 +202,10 @@ describe('ProductPurchase', () => {
   it('shows a sold out variant as sold out', () => {
     setup()
     fireEvent.click(screen.getByRole('radio', { name: /Blue/ }))
-    expect(
-      within(screen.getByText('Sold out').parentElement as HTMLElement).getByText('SKU SKU-2'),
-    ).toBeInTheDocument()
+    const status = screen.getByText('SKU SKU-2').parentElement as HTMLElement
+    expect(within(status).getByText('Sold out')).toBeInTheDocument()
+    // And it cannot be added to the cart.
+    expect(screen.getByRole('button', { name: 'Sold out' })).toBeDisabled()
   })
   it('moves between values with the arrow keys and has a thumbnail per picture', () => {
     setup()

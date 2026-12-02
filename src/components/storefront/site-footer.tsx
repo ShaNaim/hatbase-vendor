@@ -109,6 +109,11 @@ export async function SiteFooter({ info }: { info?: StoreInfo | undefined }) {
                       {t('contactUs')}
                     </Link>
                   </li>
+                  <li>
+                    <Link href="/track" className={linkClass}>
+                      {t('trackOrder')}
+                    </Link>
+                  </li>
                 </ul>
                 {social.length > 0 ? (
                   <>
