@@ -163,6 +163,8 @@ export function CheckoutForm({
     if (banner) bannerRef.current?.focus()
   }, [banner])
   const [sending, setSending] = useState(false)
+  // The order is placed and the next page is loading: the cart is already forgotten.
+  const [leaving, setLeaving] = useState(false)
   const lock = useRef(false)
 
   async function onValid(v: CheckoutValues) {
@@ -206,6 +208,7 @@ export function CheckoutForm({
       const { order, payment, accessToken } = outcome.result
       if (accessToken) createOrderTokens(ctx.publishableKey).save(order.id, accessToken)
       clearDraft(ctx.publishableKey)
+      setLeaving(true)
       actions.forget()
       const pay = order.paymentMethod === 'online' ? paymentRedirect(payment.redirectUrl) : null
       if (pay) window.location.assign(pay)
@@ -278,6 +281,13 @@ export function CheckoutForm({
         title={closed === 'maintenance' ? t('maintenanceTitle') : t('readOnlyTitle')}
         body={closed === 'maintenance' ? t('maintenanceBody') : t('readOnlyBody')}
       />
+    )
+  }
+  if (leaving) {
+    return (
+      <p role="status" aria-busy="true" className="mt-8 text-muted-foreground">
+        {t('placed')}
+      </p>
     )
   }
   if (earlier && (!hasToken || (status === 'ready' && !cart)) && attempts?.current()?.request) {

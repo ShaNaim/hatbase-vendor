@@ -411,6 +411,7 @@
     "totalNote": "The total includes delivery. The final amount is shown on your order page.",
     "placeOrder": "Place order",
     "placing": "Placing your order...",
+    "placed": "Your order is placed. Opening it...",
     "errors": {
       "phoneRequired": "Please give a phone number.",
       "phoneInvalid": "That phone number does not look right. Use a Bangladesh mobile such as 01712345678.",
