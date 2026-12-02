@@ -5,6 +5,7 @@ export const collections: CollectionSeed[] = [
     slug: 'featured',
     title: 'Featured',
     description: 'The pieces we would show you first.',
+    bn: { title: 'বাছাই করা সংগ্রহ', description: 'যে জিনিসগুলো আমরা সবার আগে আপনাকে দেখাতে চাই।' },
     sort: 1,
     products: [
       'nakshi-kantha-throw',
@@ -21,6 +22,7 @@ export const collections: CollectionSeed[] = [
     slug: 'new-arrivals',
     title: 'New arrivals',
     description: 'Recently added to the shelf.',
+    bn: { title: 'নতুন এসেছে', description: 'সম্প্রতি তাকে যোগ হওয়া পণ্য।' },
     sort: 2,
     products: [
       'kantha-baby-quilt',
@@ -35,6 +37,7 @@ export const collections: CollectionSeed[] = [
     slug: 'gift-ideas',
     title: 'Gift ideas',
     description: 'Sets and small pieces that are easy to give.',
+    bn: { title: 'উপহারের ভাবনা', description: 'সহজে উপহার দেওয়া যায় এমন সেট ও ছোট জিনিস।' },
     sort: 3,
     products: [
       'mati-and-moni-gift-hamper',
@@ -48,6 +51,7 @@ export const collections: CollectionSeed[] = [
     slug: 'for-the-table',
     title: 'For the table',
     description: 'Mugs, plates, bowls and runners.',
+    bn: { title: 'খাবার টেবিলের জন্য', description: 'মগ, থালা, বাটি ও টেবিল রানার।' },
     sort: 4,
     products: [
       'handmade-clay-mug',

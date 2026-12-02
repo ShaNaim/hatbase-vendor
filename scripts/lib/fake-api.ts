@@ -12,7 +12,12 @@ export const apiError = (status: number, code: string, details?: unknown, retryA
 export class FakeApi implements SeedApi {
   calls: string[] = []
   categories: (CategoryRow & { body: Body })[] = []
-  collections: { id: string; slug: string; members: string[] }[] = []
+  collections: {
+    id: string
+    slug: string
+    members: string[]
+    translations?: Record<string, Record<string, string>>
+  }[] = []
   products: (ProductDetail & { body: Body })[] = []
   media: MediaRow[] = []
   pages: { id: string; slug: string }[] = []
@@ -80,9 +85,25 @@ export class FakeApi implements SeedApi {
   }
   async createCollection(body: Body) {
     this.maybeFail('createCollection')
-    const row = { id: id('col'), slug: body.slug as string, members: [] }
+    if (body.translations && !this.ent['multi_language.enabled'])
+      throw apiError(403, 'FEATURE_NOT_IN_PLAN')
+    const row = {
+      id: id('col'),
+      slug: body.slug as string,
+      members: [],
+      translations: (body.translations as Record<string, Record<string, string>>) ?? {},
+    }
     this.collections.push(row)
     return row
+  }
+  async updateCollection(cid: string, body: Body) {
+    this.maybeFail('updateCollection')
+    if (body.translations && !this.ent['multi_language.enabled'])
+      throw apiError(403, 'FEATURE_NOT_IN_PLAN')
+    this.collections.find((c) => c.id === cid)!.translations = body.translations as Record<
+      string,
+      Record<string, string>
+    >
   }
   async collectionMembers(cid: string) {
     return this.collections.find((c) => c.id === cid)!.members

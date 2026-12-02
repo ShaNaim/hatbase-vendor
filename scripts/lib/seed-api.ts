@@ -6,7 +6,11 @@ export type Json = null | boolean | number | string | Json[] | { [k: string]: Js
 export type Body = Record<string, unknown>
 
 export type CategoryRow = { id: string; slug: string }
-export type CollectionRow = { id: string; slug: string }
+export type CollectionRow = {
+  id: string
+  slug: string
+  translations?: Record<string, Record<string, string | undefined>>
+}
 export type ProductRow = { id: string; slug: string }
 export type ProductDetail = ProductView & { slug: string }
 export type MediaRow = {
@@ -29,6 +33,7 @@ export interface SeedApi {
   createCategory(body: Body): Promise<CategoryRow>
   listCollections(): Promise<CollectionRow[]>
   createCollection(body: Body): Promise<CollectionRow>
+  updateCollection(id: string, body: Body): Promise<void>
   collectionMembers(collectionId: string): Promise<string[]>
   setCollectionProducts(collectionId: string, productIds: string[]): Promise<void>
   listProducts(): Promise<ProductRow[]>
@@ -112,6 +117,11 @@ export function createSeedApi(apiUrl: string, secretKey: string): SeedApi {
     async createCollection(body) {
       return (await unwrap<Any>(c.POST('/v1/admin/collections', { body, params: { header: env } })))
         .data
+    },
+    async updateCollection(id, body) {
+      await unwrap<Any>(
+        c.PATCH('/v1/admin/collections/{id}', { params: { path: { id }, header: env }, body }),
+      )
     },
     async collectionMembers(collectionId) {
       const rows = await all<Any>((cursor) =>

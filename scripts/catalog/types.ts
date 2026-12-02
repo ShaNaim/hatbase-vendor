@@ -15,6 +15,8 @@ export type CollectionSeed = {
   slug: string
   title: string
   description: string
+  /** Bengali text, sent as `translations.bn`. */
+  bn: { title: string; description: string }
   sort: number
   /** Product slugs, in display order. */
   products: string[]

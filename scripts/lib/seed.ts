@@ -354,7 +354,8 @@ async function syncProducts(
 async function syncCollections(ctx: Ctx, productIds: Map<string, string>) {
   const { api, opts, summary } = ctx
   opts.log('Collections')
-  const ids = new Map((await api.listCollections()).map((c) => [c.slug, c.id]))
+  const existing = await api.listCollections()
+  const ids = new Map(existing.map((c) => [c.slug, c.id]))
   for (const c of collections) {
     try {
       let id = ids.get(c.slug)
@@ -369,6 +370,7 @@ async function syncCollections(ctx: Ctx, productIds: Map<string, string>) {
             description: c.description,
             sort: c.sort,
             type: 'manual',
+            translations: { bn: c.bn },
           },
           (b) => api.createCollection(b!),
         )
@@ -376,7 +378,20 @@ async function syncCollections(ctx: Ctx, productIds: Map<string, string>) {
         id = r.value.id
         summary.created('collections')
         opts.log(`  + ${c.slug}`)
-      } else summary.skipped('collections')
+      } else {
+        // Collections made before the API took translations have none: fill them in.
+        const bn = existing.find((e) => e.slug === c.slug)?.translations?.bn
+        const empty = !bn || Object.values(bn).every((v) => !v)
+        if (ctx.translations && (empty || opts.force)) {
+          const r = await attempt(ctx, 'collections', c.slug, { translations: { bn: c.bn } }, (b) =>
+            api.updateCollection(id!, b!),
+          )
+          if (r.ok) {
+            summary.created('collection translations')
+            opts.log(`  ~ ${c.slug}: added Bengali text`)
+          } else continue
+        } else summary.skipped('collections')
+      }
       const wanted = c.products.map((s) => productIds.get(s)).filter((x): x is string => Boolean(x))
       const have = await api.collectionMembers(id)
       const missing = wanted.filter((w) => !have.includes(w))

@@ -123,6 +123,27 @@ describe('runSeed against a fake API', () => {
     expect(api.products.every((p) => !('translations' in p.body))).toBe(true)
   })
 
+  it('creates collections with Bengali text and fills it in on older ones', async () => {
+    const api = new FakeApi()
+    await runSeed(api, options())
+    expect(api.collections.every((c) => c.translations?.bn?.title)).toBe(true)
+
+    // Collections made before the API took translations have none.
+    for (const c of api.collections) c.translations = {}
+    api.calls.length = 0
+    const s = await runSeed(api, options())
+    expect(s.hasFailures).toBe(false)
+    expect(api.calls.filter((c) => c === 'updateCollection')).toHaveLength(api.collections.length)
+    expect(api.collections.every((c) => c.translations?.bn?.title)).toBe(true)
+
+    // A third run leaves them alone; --force writes them again.
+    api.calls.length = 0
+    await runSeed(api, options())
+    expect(api.calls).not.toContain('updateCollection')
+    await runSeed(api, options({ force: true }))
+    expect(api.calls).toContain('updateCollection')
+  })
+
   it('sets the store locales before sending Bengali text', async () => {
     const api = new FakeApi()
     const s = await runSeed(api, options())
