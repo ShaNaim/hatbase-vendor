@@ -4,7 +4,7 @@ A storefront and store admin for a fictional Bangladeshi brand (handmade clay, j
 
 See `docs/PLAN.md` for the plan and `API_FEEDBACK.md` for problems found in the API.
 
-**Status: Phase 1 (foundation).** The app has the layout shells, English/Bengali routing, the generated API client and env validation. There are no shop pages yet, and `/admin` is a placeholder.
+**Status: Phase 2 (access request journey).** You can ask for access (`/en/get-started`, `pnpm request-access`), sign in to the store admin (`/admin`), reveal your test keys, and fill the store with demo data (`pnpm seed:catalog`). There are no shop pages yet (Phase 3), and the admin has only a start page and the Developers page.
 
 ## Run it
 
@@ -16,36 +16,121 @@ cp .env.example .env.local   # optional: the app builds and runs without it
 pnpm dev                     # http://localhost:3000, redirects to /en
 ```
 
-Without a publishable key the home page says the store is not connected yet.
+Without a publishable key the home page says the store is not connected yet, and links to the access request form.
+
+The secret key (`HAATBASE_SECRET_KEY`) is used only by scripts; the running site never reads it. The one time a secret appears in a browser is when the signed-in owner clicks **Reveal** on their own test key on `/admin/developers`.
+
+## The vendor journey
+
+This is what a future vendor does, in order. Every step below was run for real against a local Haatbase (the screenshots are from that run, with a rehearsal applicant). You need the Haatbase **API and its worker** running (`pnpm dev` and `pnpm dev:worker` in `haatbase-api`; without the worker no email is sent and no image is processed) and Mailpit (the local mail catcher) at <http://localhost:8025>.
+
+### 1. Ask for access
+
+Open <http://localhost:3000/en/get-started> (or `/bn/get-started`) and fill in the form. Growth is preselected: the trial plan has no Bengali content, only one webhook and no WhatsApp messages, so most of the demo would be switched off. The form sends the request straight from your browser to the API (the API limits requests per IP, 5 an hour, so it is not proxied).
+
+![The get-started form](docs/screenshots/01-get-started-form.webp)
+
+The answer is always "received", whether or not the address applied before, so check your email.
+
+![Request received](docs/screenshots/02-get-started-success.webp)
+
+Prefer a terminal? `pnpm request-access` sends Mati & Moni's made-up details. Use `--email` and `--plan` (or `REQUEST_ACCESS_EMAIL` and `REQUEST_ACCESS_PLAN`) to change them, and `--help` for the rest.
+
+### 2. Confirm your email
+
+Open Mailpit, open "Confirm your email to continue", and press the link, then the button on the page it opens.
+
+![The verification email in Mailpit](docs/screenshots/03-mailpit-verification-email.webp)
+
+### 3. A Haatbase admin approves the request
+
+In `haatbase-console` an admin opens the request and approves it, choosing the Growth plan.
+
+![The request in the console](docs/screenshots/04-console-request.webp)
+![Approving on Growth](docs/screenshots/05-console-approve.webp)
+
+### 4. Accept the invite and sign in
+
+The owner gets an invite email. Its link opens a page hosted by the API where you set a password (the "Your name" field is optional and cannot be changed later).
+
+![The invite email](docs/screenshots/06-mailpit-invite-email.webp)
+
+Then sign in at <http://localhost:3000/admin>. Cookies are httpOnly and the tokens never reach the page.
+
+![Admin sign-in](docs/screenshots/07-admin-login.webp)
+![The admin start page](docs/screenshots/08-admin-home.webp)
+
+### 5. Copy the test keys
+
+Open **Developers**. The publishable key is shown in full; the secret key is masked until you press **Reveal**. Copy both as `.env.local` lines. (In this screenshot the publishable key is blurred and the secret key is still masked.)
+
+![The Developers page](docs/screenshots/09-admin-developers.webp)
+
+```sh
+# .env.local
+NEXT_PUBLIC_HAATBASE_PUBLISHABLE_KEY=pk_test_...
+HAATBASE_SECRET_KEY=sk_test_...
+```
+
+### 6. Seed the catalogue
+
+```sh
+pnpm seed:catalog
+```
+
+It draws the images (nothing is downloaded), then creates 12 categories, 4 collections, 25 products with variants and pictures (English and Bengali), store settings, About and FAQ pages, shipping zones for inside and outside Dhaka, and a coupon, all in the test environment. It refuses any key that does not start with `sk_test_`. Run it again whenever you like: it matches by slug, code or name, finishes half-done products, fills only store sections that are still empty (`--force` overwrites them), and the second run creates nothing. A plan limit or a missing plan feature is explained and the rest continues. It needs the API worker for the images.
+
+![Seed output](docs/screenshots/10-seed-output.webp)
+
+### 7. Add a free test recipient
+
+In test mode the API sends customer messages (the cash-on-delivery code, order emails) only to staff and to verified test recipients. Without one, checkout looks fine and nothing arrives (API_FEEDBACK 11).
+
+```sh
+pnpm test-recipient add --email you@example.com      # a 6-digit code is sent (Mailpit locally)
+pnpm test-recipient verify --email you@example.com --code 123456
+pnpm test-recipient add --whatsapp +8801712345678     # the same for WhatsApp
+```
+
+### 8. Later
+
+Requesting live mode, and the rest of the admin, come in later phases.
 
 ## Scripts
 
-| Script           | What it does                                                                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`       | Dev server on port 3000.                                                                                                                                       |
-| `pnpm build`     | Production build, then fails if a secret key is in the bundle or a prerendered page.                                                                           |
-| `pnpm start`     | Serves the production build.                                                                                                                                   |
-| `pnpm typecheck` | TypeScript, strict.                                                                                                                                            |
-| `pnpm lint`      | ESLint.                                                                                                                                                        |
-| `pnpm format`    | Prettier, writes files.                                                                                                                                        |
-| `pnpm test`      | Vitest.                                                                                                                                                        |
-| `pnpm gen:api`   | Regenerates `src/lib/haatbase/schema.d.ts` from `openapi/haatbase.json`. With `API_URL` set it refreshes the snapshot from `$API_URL/docs/openapi.json` first. |
+| Script                | What it does                                                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`            | Dev server on port 3000.                                                                                                                                       |
+| `pnpm build`          | Production build, then fails if a secret key is in the bundle or a prerendered page.                                                                           |
+| `pnpm start`          | Serves the production build.                                                                                                                                   |
+| `pnpm typecheck`      | TypeScript, strict.                                                                                                                                            |
+| `pnpm lint`           | ESLint.                                                                                                                                                        |
+| `pnpm format`         | Prettier, writes files.                                                                                                                                        |
+| `pnpm test`           | Vitest.                                                                                                                                                        |
+| `pnpm request-access` | Sends Mati & Moni's access request. `--email`, `--plan`, `--business`, `--help`.                                                                               |
+| `pnpm seed:catalog`   | Fills the test environment with demo data. Safe to re-run. `--force`, `--no-images`, `--help`.                                                                 |
+| `pnpm test-recipient` | `add`, `verify` or `list` test recipients (email or WhatsApp).                                                                                                 |
+| `pnpm make:images`    | Draws the seed images into `.cache/images` (`--preview` makes a contact sheet).                                                                                |
+| `pnpm gen:api`        | Regenerates `src/lib/haatbase/schema.d.ts` from `openapi/haatbase.json`. With `API_URL` set it refreshes the snapshot from `$API_URL/docs/openapi.json` first. |
 
 ## Environment
 
 All optional, so `pnpm build` works with no `.env.local`. Empty counts as unset. A bad value fails at startup with a message that names the variable and never prints the value.
 
-| Variable                               | Where  | Default                 | Notes                                                  |
-| -------------------------------------- | ------ | ----------------------- | ------------------------------------------------------ |
-| `NEXT_PUBLIC_HAATBASE_API_URL`         | public | `http://localhost:4000` | API base URL.                                          |
-| `NEXT_PUBLIC_SITE_URL`                 | public | `http://localhost:3000` | This site's own URL.                                   |
-| `NEXT_PUBLIC_HAATBASE_PUBLISHABLE_KEY` | public | unset                   | Must start with `pk_`. Safe in the browser.            |
-| `HAATBASE_SECRET_KEY`                  | server | unset                   | Must start with `sk_test_`. Never reaches the browser. |
-| `API_URL`                              | script | unset                   | Only for `pnpm gen:api`.                               |
+| Variable                                      | Where  | Default                 | Notes                                                  |
+| --------------------------------------------- | ------ | ----------------------- | ------------------------------------------------------ |
+| `NEXT_PUBLIC_HAATBASE_API_URL`                | public | `http://localhost:4000` | API base URL.                                          |
+| `NEXT_PUBLIC_SITE_URL`                        | public | `http://localhost:3000` | This site's own URL.                                   |
+| `NEXT_PUBLIC_HAATBASE_PUBLISHABLE_KEY`        | public | unset                   | Must start with `pk_`. Safe in the browser.            |
+| `HAATBASE_SECRET_KEY`                         | server | unset                   | Must start with `sk_test_`. Never reaches the browser. |
+| `REQUEST_ACCESS_EMAIL`, `REQUEST_ACCESS_PLAN` | script | see `--help`            | Defaults for `pnpm request-access`.                    |
+| `API_URL`                                     | script | unset                   | Only for `pnpm gen:api`.                               |
 
 ## Layout
 
 - `src/lib/haatbase/`: generated types and small clients. `public.ts` is browser-safe; `store-server.ts`, `admin-server.ts` and `secret.ts` import `server-only`. `secret-client.ts` is the unguarded factory that scripts use.
 - `src/lib/env/`: zod env validation, split into public and server.
-- `src/app/[locale]/`: the storefront, English (`/en`) and Bengali (`/bn`). `src/app/admin/`: the staff panel, English only and not indexed.
+- `src/app/[locale]/`: the storefront, English (`/en`) and Bengali (`/bn`). `src/app/admin/`: the staff panel, English only and not indexed. Its handlers live under `/admin/api/*` so the session cookies can be `Path=/admin`.
+- `src/lib/session/`: server-only staff session: cookies, `next` and Origin checks, the handler allow-list, single-flight token refresh.
+- `scripts/`: `request-access.ts`, `seed-catalog.ts` (data in `scripts/catalog/`), `test-recipient.ts`, `make-images.ts`.
 - `messages/`: translations. A test checks both files have the same keys and placeholders.
