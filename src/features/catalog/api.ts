@@ -79,9 +79,13 @@ export const getCollection = cache((slug: string): Promise<Result<CollectionDeta
 
 export type ListProductsArgs = ProductQuery
 
-/** A page of products. Searches (`q`) are never cached: the terms are arbitrary. */
+/**
+ * A page of products. Searches and price ranges are never cached: anyone could
+ * type endless different ones, and each would take space in the cache.
+ */
 export function listProducts(args: ListProductsArgs): Promise<Result<ProductList>> {
-  const options: CacheOptions = args.q
+  const arbitrary = args.q || args.minPrice !== undefined || args.maxPrice !== undefined
+  const options: CacheOptions = arbitrary
     ? { noStore: true }
     : {
         tags: [
