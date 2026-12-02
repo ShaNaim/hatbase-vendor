@@ -1,0 +1,55 @@
+{
+  "Meta": {
+    "title": "Mati & Moni | Handmade clay, jute and nakshi kantha",
+    "description": "Handmade clay, jute and nakshi kantha home goods from Bangladesh. A demo store built on Haatbase."
+  },
+  "Common": {
+    "brand": "Mati & Moni",
+    "skipToContent": "Skip to main content"
+  },
+  "Nav": {
+    "primary": "Main navigation",
+    "home": "Home",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "Language": {
+    "label": "Language",
+    "switchTo": "Switch language to {language}",
+    "en": "English",
+    "bn": "বাংলা"
+  },
+  "Footer": {
+    "tagline": "Clay, jute and kantha, made by hand.",
+    "demoNote": "This is a demo store. It is built on the Haatbase API to show how a vendor can use it. Nothing here is for sale.",
+    "copyright": "© {year} Mati & Moni. Built on Haatbase."
+  },
+  "Home": {
+    "eyebrow": "Handmade in Bangladesh",
+    "title": "Clay, jute and kantha for the home",
+    "lead": "Mati & Moni brings together pots shaped from river clay, jute woven by hand and nakshi kantha stitched slowly, stitch by stitch.",
+    "opensLaterTitle": "The shop opens later",
+    "opensLaterBody": "We are still getting things ready. Products will appear here once the catalogue is in place.",
+    "notConnectedTitle": "The store is not connected yet",
+    "notConnectedBody": "This site has no API key yet, so it cannot load any products. Add one to .env.local to connect it.",
+    "craftsHeading": "What we make",
+    "clayTitle": "Clay",
+    "clayBody": "Pots, bowls and lamps shaped and fired by village potters.",
+    "juteTitle": "Jute",
+    "juteBody": "Baskets, mats and wall pieces woven from golden jute.",
+    "kanthaTitle": "Nakshi kantha",
+    "kanthaBody": "Quilts and cushions embroidered with stories, one running stitch at a time."
+  },
+  "NotFound": {
+    "title": "We could not find that page",
+    "body": "The link may be old, or the page may not be open yet.",
+    "backHome": "Back to the home page"
+  },
+  "Error": {
+    "title": "Something went wrong",
+    "body": "We could not show this page. Please try again in a moment.",
+    "retry": "Try again",
+    "reference": "Reference: {id}",
+    "backHome": "Back to the home page"
+  }
+}
