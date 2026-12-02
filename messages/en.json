@@ -379,7 +379,7 @@
     "phoneHint": "For example 01712345678. Bengali digits are fine.",
     "phoneWill": "We will use {phone}",
     "email": "Email",
-    "whatsapp": "Send me order updates on WhatsApp",
+    "whatsapp": "The shop may message me on WhatsApp",
     "address": "Delivery address",
     "name": "Full name",
     "line1": "Address",
