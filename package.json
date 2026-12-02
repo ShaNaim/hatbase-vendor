@@ -15,7 +15,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "gen:api": "tsx scripts/gen-api.ts"
+    "gen:api": "tsx scripts/gen-api.ts",
+    "request-access": "tsx scripts/request-access.ts"
   },
   "dependencies": {
     "@fontsource/hind-siliguri": "^5.3.0",
