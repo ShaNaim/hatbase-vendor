@@ -193,6 +193,31 @@ describe('placing an order', () => {
     const keys = api.checkout.mock.calls.map((c) => c[1])
     expect(keys).toEqual(['key-1', 'key-2', 'key-3'])
   })
+  it('gets the order back when an unanswered attempt made it and the body changed since', async () => {
+    const { api, attempts, p } = placer(async (...a: unknown[]) => {
+      const n = api.checkout.mock.calls.length
+      if (n === 1) throw err(0, 'NETWORK_ERROR') // made on the server, answer lost
+      if (a[1] === 'key-1') return order // replayed
+      throw err(409, 'CART_ALREADY_CHECKED_OUT')
+    })
+    expect((await p.place(body(), 's')).kind).toBe('uncertain')
+    const again = await p.place(body({ customerNote: 'changed' }), 's')
+    expect(again).toEqual({ kind: 'placed', result: order })
+    expect(api.checkout.mock.calls.map((c) => c[1])).toEqual(['key-1', 'key-2', 'key-1'])
+    expect((api.checkout.mock.calls[2]?.[2] as { customerNote?: string }).customerNote).toBe(
+      body().customerNote,
+    )
+    expect(attempts.current()).toBeNull()
+  })
+  it('keeps the earlier attempt while the recovery itself is unanswered', async () => {
+    const { attempts, p } = placer(async (...a: unknown[]) => {
+      if (a[1] === 'key-1') throw err(0, 'NETWORK_ERROR')
+      throw err(409, 'CART_ALREADY_CHECKED_OUT')
+    })
+    await p.place(body(), 's')
+    expect((await p.place(body({ customerNote: 'changed' }), 's')).kind).toBe('uncertain')
+    expect(attempts.current()?.earlier?.[0]?.key).toBe('key-1')
+  })
   it('uses a new key after a definite 4xx', async () => {
     const { api, p, attempts } = placer(async () => {
       throw err(409, 'CART_INVALID', {

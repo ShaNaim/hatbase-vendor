@@ -18,7 +18,17 @@ export type Attempt = {
    * store; these let the shopper press "finish my order" and get the same order back.
    */
   request?: { body: unknown; cartToken: string }
+  /**
+   * Attempts that were still unanswered when the shopper changed something and pressed
+   * again, newest first. If the cart turns out to be checked out already, one of these made
+   * the order, and only its key can get the order (and its access token) back.
+   */
+  earlier?: Unanswered[]
 }
+
+export type Unanswered = { key: string; request: NonNullable<Attempt['request']> }
+
+const MAX_EARLIER = 3
 
 export type AttemptStore = {
   /** The key for this body: the stored one when the fingerprint matches, else a new one. */
@@ -72,6 +82,7 @@ export function createAttemptStore(
           fingerprint: a.fingerprint,
           startedAt: Number(a.startedAt) || 0,
           ...(a.request ? { request: a.request } : {}),
+          ...(Array.isArray(a.earlier) && a.earlier.length > 0 ? { earlier: a.earlier } : {}),
         }
       }
     } catch {
@@ -91,11 +102,24 @@ export function createAttemptStore(
       ) {
         return existing
       }
+      const fresh = existing && now() - existing.startedAt < 12 * 3600_000
+      const earlier = (
+        fresh
+          ? [
+              ...(existing.request ? [{ key: existing.key, request: existing.request }] : []),
+              ...(existing.earlier ?? []),
+            ]
+          : []
+      )
+        // Another cart's attempt cannot have checked this cart out.
+        .filter((e) => e.request.cartToken === request?.cartToken)
+        .slice(0, MAX_EARLIER)
       const attempt: Attempt = {
         key: makeKey(),
         fingerprint,
         startedAt: now(),
         ...(request ? { request } : {}),
+        ...(earlier.length > 0 ? { earlier } : {}),
       }
       try {
         storage.setItem(slot, JSON.stringify(attempt))

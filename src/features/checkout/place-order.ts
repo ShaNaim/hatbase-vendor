@@ -40,9 +40,8 @@ export function createOrderPlacer(deps: Deps) {
   }
 
   async function send(key: string, token: string, body: CheckoutBody): Promise<PlaceOutcome> {
-    const attempt = { key }
     try {
-      const result = await deps.api.checkout(token, attempt.key, body)
+      const result = await deps.api.checkout(token, key, body)
       deps.attempts.finish()
       return { kind: 'placed', result }
     } catch (error) {
@@ -52,9 +51,34 @@ export function createOrderPlacer(deps: Deps) {
       }
       const view = describeError(error)
       if (isUncertain(error)) return { kind: 'uncertain', view }
+      if (view.key === 'cartAlreadyCheckedOut' || view.key === 'cartGone') {
+        const recovered = await recoverEarlier()
+        if (recovered) return recovered
+      }
       deps.attempts.finish()
       return { kind: 'rejected', view, status: error.status }
     }
+  }
+
+  /**
+   * The cart is already checked out, so an attempt whose answer never arrived may have
+   * done it. Re-sending one cannot order anything new (the cart is spent): the API either
+   * replays that attempt's order or refuses again.
+   */
+  async function recoverEarlier(): Promise<PlaceOutcome | null> {
+    for (const { key, request } of deps.attempts.current()?.earlier ?? []) {
+      try {
+        const result = await deps.api.checkout(request.cartToken, key, request.body as CheckoutBody)
+        deps.attempts.finish()
+        return { kind: 'placed', result }
+      } catch (error) {
+        // Still unknown: keep everything stored so the shopper can press again.
+        if (!(error instanceof HaatbaseError) || isUncertain(error)) {
+          return { kind: 'uncertain', view: describeError(error) }
+        }
+      }
+    }
+    return null
   }
 
   return {
