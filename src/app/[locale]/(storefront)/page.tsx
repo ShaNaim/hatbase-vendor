@@ -2,6 +2,8 @@ import { Clock, PlugZap } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { setRequestLocale } from 'next-intl/server'
 import { use } from 'react'
+import { buttonVariants } from '@/components/ui/button'
+import { Link } from '@/i18n/navigation'
 import { publicEnv } from '@/lib/env/public'
 
 type Props = { params: Promise<{ locale: string }> }
@@ -34,6 +36,14 @@ export default function HomePage({ params }: Props) {
               <p className="mt-1 text-muted-foreground">
                 {connected ? t('opensLaterBody') : t('notConnectedBody')}
               </p>
+              {connected ? null : (
+                <Link
+                  href="/get-started"
+                  className={`${buttonVariants({ variant: 'outline' })} mt-4 no-underline`}
+                >
+                  {t('notConnectedGetStarted')}
+                </Link>
+              )}
             </div>
           </div>
         </div>

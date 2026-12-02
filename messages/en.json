@@ -38,7 +38,8 @@
     "juteTitle": "Jute",
     "juteBody": "Baskets, mats and wall pieces woven from golden jute.",
     "kanthaTitle": "Nakshi kantha",
-    "kanthaBody": "Quilts and cushions embroidered with stories, one running stitch at a time."
+    "kanthaBody": "Quilts and cushions embroidered with stories, one running stitch at a time.",
+    "notConnectedGetStarted": "Ask for access"
   },
   "NotFound": {
     "title": "We could not find that page",
@@ -51,5 +52,67 @@
     "retry": "Try again",
     "reference": "Reference: {id}",
     "backHome": "Back to the home page"
+  },
+  "GetStarted": {
+    "metaTitle": "Get started",
+    "eyebrow": "For vendors",
+    "title": "Ask for access to Haatbase",
+    "lead": "This form sends an access request to the Haatbase platform, the way any outside vendor would. We email you a link to confirm your address, then a Haatbase admin reviews the request.",
+    "formLabel": "Access request",
+    "required": "required",
+    "optional": "optional",
+    "businessName": "Business name",
+    "contactName": "Your name",
+    "email": "Email",
+    "emailHint": "We send the confirmation link here.",
+    "phone": "Phone",
+    "phoneHint": "With country code, for example +8801712345678.",
+    "whatsapp": "WhatsApp number",
+    "whatsappHint": "Only if it differs from your phone.",
+    "website": "Website",
+    "websiteHint": "For example https://example.com.",
+    "intendedUse": "What will you build?",
+    "intendedUseHint": "A few sentences about your shop and who buys from you ({min} to {max} characters).",
+    "expectedProductCount": "How many products do you expect?",
+    "expectedProductCountHint": "A rough number is fine.",
+    "planLegend": "Plan",
+    "planHint": "You can change plans later. Growth has Bengali content, more webhooks and WhatsApp messages.",
+    "plansLoading": "Loading plans…",
+    "plansUnavailable": "We could not load the plans, so you can send the request without choosing one.",
+    "planNone": "No preference",
+    "planPerMonth": "{price} a month",
+    "planTrial": "{days} days free",
+    "submit": "Send request",
+    "submitting": "Sending…",
+    "errorSummary": "Please fix the highlighted fields.",
+    "notice": "The platform limits access requests to 5 an hour from one network.",
+    "errors": {
+      "required": "This field is required.",
+      "tooShort": "Use at least {min} characters.",
+      "tooLong": "Use at most {max} characters.",
+      "email": "Enter a valid email address.",
+      "phone": "Enter the number with country code, for example +8801712345678.",
+      "url": "Enter a web address such as https://example.com.",
+      "count": "Enter a whole number.",
+      "countRange": "Enter a number from {min} to {max}.",
+      "serverField": "The platform rejected this: {message}"
+    },
+    "problem": {
+      "networkTitle": "We could not reach the platform",
+      "networkBody": "Check your connection and the API address, then try again. What you typed is still here.",
+      "rateTitle": "Too many requests",
+      "rateWait": "Please wait about {minutes} minutes and try again.",
+      "rateWaitUnknown": "Please wait a while and try again.",
+      "errorTitle": "The request did not go through",
+      "errorBody": "The platform answered with an error: {message}",
+      "reference": "Reference: {id}"
+    },
+    "success": {
+      "title": "Request received",
+      "body": "Check your email. If the address can receive a request, you will find a message with a link to confirm it. After you confirm, a Haatbase admin reviews the request.",
+      "next": "Not there after a few minutes? Look in your spam folder. In local development the message goes to Mailpit.",
+      "another": "Send another request",
+      "home": "Back to the home page"
+    }
   }
 }
