@@ -1,0 +1,137 @@
+# Plan: Mati & Moni demo store
+
+Status: **approved 2026-12-02.**
+
+This repo plays an outside vendor. It uses only `/v1/public/*`, `/v1/store/*` and `/v1/admin/*` over HTTP. It never touches the database and never imports from `haatbase-api`. Anything missing or awkward in the API goes in `API_FEEDBACK.md`.
+
+## 1. Stack
+
+| Choice | Notes |
+|---|---|
+| Next.js 16 (App Router), React, TypeScript strict | As specified. ISR with cache tags for the storefront. |
+| Tailwind 4, shadcn/ui | As specified; same as the console. |
+| `openapi-typescript` + `openapi-fetch` | `pnpm gen:api` from a committed snapshot of `/docs/openapi.json`. |
+| TanStack Query | Cart and admin tables only. Catalogue pages are server-rendered. |
+| react-hook-form + zod, `next-intl` | As specified. Locales `en` (default) and `bn`, always in the URL. |
+| Vitest, MSW, Playwright | Unit tests mock HTTP; e2e runs against the real local API. |
+| pnpm 10, Node 24 | Same as the other repos. |
+
+No changes to the specified stack.
+
+## 2. Folder structure
+
+```
+src/
+  app/
+    [locale]/(storefront)/   home, shop, category/[slug], collection/[slug], product/[slug], search,
+                             cart, checkout, order/[id], track, pages/[slug], policies/[kind], contact,
+                             recover, account/*
+    [locale]/get-started/
+    admin/                   staff panel, English only, not indexed
+    api/                     route handlers (section 4)
+    sitemap.ts  robots.ts
+  lib/haatbase/
+    schema.d.ts              generated
+    public.ts                publishable key; safe for browser and server
+    store-server.ts          server only: publishable key + customer token
+    admin-server.ts          server only: staff token
+    secret.ts                server only: secret key (scripts and server jobs)
+    errors.ts                one typed error for `{ error: { code, message, details } }`
+  lib/session/               cookies, single-flight refresh
+  features/                  catalog, cart, checkout, account, admin-*
+  components/ui/
+  messages/                  en.json, bn.json
+scripts/                     request-access.ts, seed-catalog.ts, gen-api.ts, make-images.ts
+e2e/  openapi/  docs/
+```
+
+Files marked server only import `server-only`, so using one in the browser fails the build. `pnpm build` also fails if any `sk_` key appears in the browser bundle.
+
+## 3. Page map
+
+### Storefront (`/[locale]/…`)
+
+| Page | API | Rendering | Phase |
+|---|---|---|---|
+| Home | `store/info`, `collections/:slug`, `products?sort=newest` | ISR | 3 |
+| Shop, category, collection | `products`, `categories`, `collections/:slug` | SSR by URL filters; data cached by tag | 3 |
+| Product | `products/:slug`, `products/:id/related` | ISR | 3 |
+| Search | `search`, `products?q=` | SSR | 3 |
+| Pages, policies, contact | `pages/:slug`, `store/info` | ISR | 3 |
+| Cart | `cart/*` | Client | 4 |
+| Checkout | `cart/shipping-rates`, `checkout` | Client | 4 |
+| Order confirmation, COD code | `orders/:id`, `confirm`, `confirm/resend`, `payments` | Dynamic | 4 |
+| Track order | `orders/track` | Dynamic | 4 |
+| Recover cart | `cart/recover` | Dynamic | 4 |
+| Login, register, OTP, reset, verify email | `auth/*` | Dynamic | 5 |
+| Account, addresses, orders, invoice PDF, wishlist | `me/*`, `orders/:id/invoice.pdf` | Dynamic | 5 |
+
+`store/info.features` decides whether wishlist and other plan features are shown. Maintenance mode and read-only stores get their own screens.
+
+### Store admin (`/admin/…`, staff only)
+
+| Page | API | Phase |
+|---|---|---|
+| Login, store switcher, test/live switch | `auth/*`, `live-mode` | 2 |
+| Dashboard | `analytics/summary`, `orders`, `products?lowStock=true`, `announcements` | 6 |
+| Products, editor, options, images, stock, CSV | `products/*`, `inventory/adjust`, `media/*`, `data-jobs` | 6 |
+| Categories, collections | `categories/*`, `collections/*` | 6 |
+| Orders, refunds, shipments, invoice, manual order | `orders/*` | 6 |
+| Customers, coupons | `customers/*`, `coupons/*` | 6 |
+| Settings: store, branding, policies, pages, shipping, payments, notifications, test recipients, staff, roles | `store`, `pages`, `shipping-*`, `payments/gateways`, `notifications/*`, `email/*`, `whatsapp/*`, `staff`, `roles` | 7 |
+| Billing and usage | `billing/*`, `usage`, `entitlements` | 7 |
+| Developers: keys, webhooks, deliveries, messages, audit | `api-keys`, `webhooks*`, `messages`, `audit-logs` | 7 |
+| Onboarding checklist, request live mode | `onboarding`, `live-mode/request` | 7 |
+
+Invite acceptance and staff password reset use the API's hosted `/portal` pages; we link to them.
+
+## 4. Keys and sessions
+
+| Who | Credential | Kept in | Path to the API |
+|---|---|---|---|
+| Anyone browsing | Publishable key | Public env var | Server-rendered pages, cached |
+| Guest cart and checkout | Publishable key + cart token | Cart token in browser storage | **Browser directly to the API** |
+| Guest's order | Order token | httpOnly cookie, set by our handler | Our handler (see feedback 1) |
+| Logged-in shopper | Customer access + refresh token | httpOnly cookies | Our handlers |
+| Staff | Staff access + refresh token | httpOnly cookies, path-limited | Our handlers |
+| Scripts | Secret **test** key | `.env.local`, server only | Scripts |
+
+- **Why guests go direct:** the API limits requests by caller IP. If every shopper went through our server they would share one limit, for example 30 new carts per 10 minutes for the whole shop. Logged-in shoppers have to go through our server to keep their tokens out of JavaScript (feedback 2).
+- **The secret key is not used at runtime.** The staff panel acts as the signed-in person, so the API's permissions and audit log are accurate.
+- **Handlers** forward a fixed list of method + path pairs, never an arbitrary URL. Cookies are `httpOnly`, `SameSite=Lax` and `Secure` in production. Every write also checks the `Origin` header.
+- **Refresh** happens only in route handlers, once at a time per session. The API revokes the whole session when a refresh token is used twice (feedback 3).
+- **Guest to customer:** login and register send the guest cart token so the API merges the carts, then we drop the guest token.
+- **Checkout:** one `Idempotency-Key` per attempt, kept until a definite answer arrives, so a double tap or a lost connection cannot place two orders.
+- **Webhooks** (`/api/webhooks/haatbase`): verify the HMAC over the raw body in constant time, reject anything older than 300 s, ignore repeated event ids, then revalidate tags `product:<slug>`, `category:<slug>` and `catalog`. Because revalidation is harmless to repeat, an in-memory record of event ids is enough.
+- **HTML** from the API is already sanitised; we sanitise it again before rendering.
+- **Money** is integer paisa from the API and is only formatted (৳), never recalculated.
+
+## 5. Vendor journey (Phase 2)
+
+1. `/get-started` and `pnpm request-access` submit Mati & Moni's details.
+2. Open the verification link in Mailpit.
+3. An admin approves it in `haatbase-console`, on the **Growth** plan. The trial plan has no Bengali content, only one webhook, and no WhatsApp messages, so most of the demo would be switched off.
+4. Accept the invite, sign in at `/admin`, copy the test keys to `.env.local`.
+5. `pnpm seed:catalog`: categories, collections, about 25 products with variants and images, store info, policies, pages, shipping zones, a coupon. Safe to re-run: it matches by slug and skips what exists.
+6. Add your phone as a **verified test recipient**. In test mode the API sends codes only to verified recipients, so without this the cash-on-delivery code never arrives.
+
+The journey needs the API **and its worker** running (`pnpm dev` and `pnpm dev:worker`); without the worker no email is sent. README screenshots come from real runs.
+
+## 6. Tests
+
+- **Unit:** webhook signature, cookie and refresh logic, handler allow-list, money and Bengali formatting, cart state, the seed's re-run behaviour.
+- **E2E (Phase 8, with smaller checks from Phase 3):** browse, add to cart, cash-on-delivery checkout, code confirmation, then staff mark it shipped. The code is read from Mailpit, as a vendor would in local development.
+- **Lighthouse mobile** in Phase 8.
+
+## 7. Phases
+
+As in the spec, 1 to 8, stopping after each. Commit subjects are at most 60 characters, one per logical step, each passing lint, types and its tests.
+
+## 8. Decisions (approved)
+
+| Question | Decision |
+|---|---|
+| Keep "Mati & Moni"? | Yes. |
+| Deploy publicly? | Not yet. Build the Dockerfile in Phase 8 and decide then; it needs a deployed API first. |
+| Real or generated photos? | Generated: simple original illustrations made by a script, so there is nothing to license. |
+| Fix API problems as they are found? | Log all of them. Fix 1 in the API before Phase 4 (one line plus a test), and decide on the rest at each phase. |
