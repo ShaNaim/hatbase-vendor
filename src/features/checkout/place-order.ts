@@ -32,7 +32,15 @@ export function createOrderPlacer(deps: Deps) {
     if (!token) {
       return { kind: 'rejected', view: { key: 'cartGone', kind: 'cart' }, status: 404 }
     }
-    const attempt = deps.attempts.begin(stableStringify({ body, cart: cartSignature }))
+    const attempt = deps.attempts.begin(stableStringify({ body, cart: cartSignature }), {
+      body,
+      cartToken: token,
+    })
+    return send(attempt.key, token, body)
+  }
+
+  async function send(key: string, token: string, body: CheckoutBody): Promise<PlaceOutcome> {
+    const attempt = { key }
     try {
       const result = await deps.api.checkout(token, attempt.key, body)
       deps.attempts.finish()
@@ -53,6 +61,26 @@ export function createOrderPlacer(deps: Deps) {
     place(body: CheckoutBody, cartSignature: string): Promise<PlaceOutcome> {
       if (inflight) return inflight
       inflight = run(body, cartSignature).finally(() => {
+        inflight = null
+      })
+      return inflight
+    },
+    /**
+     * Sends the stored attempt again, exactly as it was (same key, body and cart token).
+     * Used after a reload when the cart is gone: if the order was made, the API replays it.
+     */
+    resume(): Promise<PlaceOutcome> {
+      if (inflight) return inflight
+      const stored = deps.attempts.current()
+      if (!stored?.request) {
+        return Promise.resolve({
+          kind: 'rejected',
+          view: { key: 'cartGone', kind: 'cart' },
+          status: 404,
+        })
+      }
+      const { body, cartToken } = stored.request
+      inflight = send(stored.key, cartToken, body as CheckoutBody).finally(() => {
         inflight = null
       })
       return inflight

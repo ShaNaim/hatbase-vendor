@@ -8,11 +8,21 @@
  *  - changing anything in the request, or a definite 4xx answer, gives a NEW key
  *    (the API would otherwise say IDEMPOTENCY_KEY_REUSED, or replay the same 4xx).
  */
-export type Attempt = { key: string; fingerprint: string; startedAt: number }
+export type Attempt = {
+  key: string
+  fingerprint: string
+  startedAt: number
+  /**
+   * What was sent and with which cart token. If the page is closed while the request
+   * runs and the order WAS made, the cart is spent and the token is gone from the cart
+   * store; these let the shopper press "finish my order" and get the same order back.
+   */
+  request?: { body: unknown; cartToken: string }
+}
 
 export type AttemptStore = {
   /** The key for this body: the stored one when the fingerprint matches, else a new one. */
-  begin(fingerprint: string): Attempt
+  begin(fingerprint: string, request?: Attempt['request']): Attempt
   /** The stored attempt, if any (to tell the shopper a request may still be running). */
   current(): Attempt | null
   /** A definite answer arrived (order made, or a 4xx): the key is spent. */
@@ -57,7 +67,12 @@ export function createAttemptStore(
       const v: unknown = raw ? JSON.parse(raw) : null
       const a = v as Partial<Attempt> | null
       if (a && typeof a.key === 'string' && typeof a.fingerprint === 'string') {
-        return { key: a.key, fingerprint: a.fingerprint, startedAt: Number(a.startedAt) || 0 }
+        return {
+          key: a.key,
+          fingerprint: a.fingerprint,
+          startedAt: Number(a.startedAt) || 0,
+          ...(a.request ? { request: a.request } : {}),
+        }
       }
     } catch {
       // Unreadable: treat as none.
@@ -66,7 +81,7 @@ export function createAttemptStore(
   }
   return {
     current: read,
-    begin(fingerprint) {
+    begin(fingerprint, request) {
       const existing = read()
       // The API keeps a key for 24 hours; an older one is not worth reusing.
       if (
@@ -76,7 +91,12 @@ export function createAttemptStore(
       ) {
         return existing
       }
-      const attempt = { key: makeKey(), fingerprint, startedAt: now() }
+      const attempt: Attempt = {
+        key: makeKey(),
+        fingerprint,
+        startedAt: now(),
+        ...(request ? { request } : {}),
+      }
       try {
         storage.setItem(slot, JSON.stringify(attempt))
       } catch {

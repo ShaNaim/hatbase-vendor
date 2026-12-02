@@ -225,6 +225,20 @@ describe('placing an order', () => {
     await again.place(body(), 's')
     expect(api.checkout.mock.calls[0]?.[1]).toBe('key-1')
   })
+  it('can finish an earlier attempt from storage when the cart is gone', async () => {
+    const first = placer(async () => {
+      throw err(0, 'NETWORK_ERROR')
+    })
+    await first.p.place(body(), 's')
+    // The page was closed; the order was in fact made, so the cart token is spent and forgotten.
+    const attempts = createAttemptStore('pk_x', first.storage, () => 1000)
+    const api = { checkout: vi.fn(async (..._a: unknown[]) => order) }
+    const again = createOrderPlacer({ api, attempts, cartToken: () => null })
+    expect(await again.resume()).toEqual({ kind: 'placed', result: order })
+    expect(api.checkout.mock.calls[0]?.slice(0, 2)).toEqual(['cart-tok', 'key-1'])
+    expect(attempts.current()).toBeNull()
+    expect(await again.resume()).toMatchObject({ kind: 'rejected' })
+  })
   it('clears the attempt on success', async () => {
     const { p, attempts } = placer(async () => order)
     await p.place(body(), 's')
