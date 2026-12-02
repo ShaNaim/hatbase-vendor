@@ -17,12 +17,16 @@ export type PublicClientPaths = AnonymousPaths & StorePaths
 
 export type HaatbaseClient<P extends object> = Client<P>
 
-/** Shared plumbing: base URL and headers, nothing else. */
+/** openapi-fetch hands its fetch a ready-made `Request`. */
+export type RequestFetch = (request: Request) => Promise<Response>
+
+/** Shared plumbing: base URL, headers and (optionally) the fetch to use. */
 export function makeClient<P extends object>(
   baseUrl: string,
   headers: Record<string, string>,
+  fetch?: RequestFetch,
 ): HaatbaseClient<P> {
-  return createClient<P>({ baseUrl, headers })
+  return createClient<P>({ baseUrl, headers, ...(fetch ? { fetch } : {}) })
 }
 
 /** Header the API reads the publishable key from (securityScheme `publishableKey`). */
