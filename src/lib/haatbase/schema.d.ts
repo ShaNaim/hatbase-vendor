@@ -3948,7 +3948,7 @@ export interface paths {
         put?: never;
         /**
          * Create a category
-         * @description Counts against `categories.max` per environment (`402 PLAN_LIMIT_REACHED`). `409 CATEGORY_SLUG_TAKEN`; `422 CATEGORY_PARENT_NOT_FOUND`, `422 CATEGORY_TOO_DEEP` (max 5 levels), `422 INVALID_MEDIA` (the image must be a ready `product` media of this environment); translations need `multi_language.enabled` (`403 FEATURE_NOT_IN_PLAN`).
+         * @description Counts against `categories.max` per environment (`402 PLAN_LIMIT_REACHED`). `409 CATEGORY_SLUG_TAKEN`; `422 CATEGORY_PARENT_NOT_FOUND`, `422 CATEGORY_TOO_DEEP` (max 5 levels), `422 INVALID_MEDIA` (the image must be a ready `product` media of this environment). `translations` (locale -> fields) need `multi_language.enabled` (`403 FEATURE_NOT_IN_PLAN`), and every locale must be one of the store's `supportedLocales`, otherwise `400 VALIDATION_ERROR`.
          */
         post: {
             parameters: {
@@ -4210,7 +4210,7 @@ export interface paths {
         head?: never;
         /**
          * Update or move a category
-         * @description Setting `parentId` moves the category with its subtree (path and depth of every descendant are rewritten in the same transaction): `409 CATEGORY_CYCLE` under itself or a descendant, `422 CATEGORY_TOO_DEEP` when the subtree would exceed 5 levels.
+         * @description Setting `parentId` moves the category with its subtree (path and depth of every descendant are rewritten in the same transaction): `409 CATEGORY_CYCLE` under itself or a descendant, `422 CATEGORY_TOO_DEEP` when the subtree would exceed 5 levels. `translations` (locale -> fields) need `multi_language.enabled` (`403 FEATURE_NOT_IN_PLAN`), and every locale must be one of the store's `supportedLocales`, otherwise `400 VALIDATION_ERROR`.
          */
         patch: {
             parameters: {
@@ -4391,7 +4391,7 @@ export interface paths {
         put?: never;
         /**
          * Create a collection
-         * @description `type` is `manual` only. `409 COLLECTION_SLUG_TAKEN`; `422 INVALID_MEDIA` (the image must be a ready `product` media of this environment). Products are added later (`PUT /collections/:id/products`).
+         * @description `type` is `manual` only. `409 COLLECTION_SLUG_TAKEN`; `422 INVALID_MEDIA` (the image must be a ready `product` media of this environment). Products are added later (`PUT /collections/:id/products`). `translations` (locale -> fields) need `multi_language.enabled` (`403 FEATURE_NOT_IN_PLAN`), and every locale must be one of the store's `supportedLocales`, otherwise `400 VALIDATION_ERROR`.
          */
         post: {
             parameters: {
@@ -4420,6 +4420,13 @@ export interface paths {
                         imageMediaId?: string | null;
                         /** @default 0 */
                         sort?: number;
+                        /** @default {} */
+                        translations?: {
+                            [key: string]: {
+                                title?: string;
+                                description?: string;
+                            };
+                        };
                     };
                 };
             };
@@ -4626,7 +4633,10 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        /** Update a collection */
+        /**
+         * Update a collection
+         * @description `translations` (locale -> fields) need `multi_language.enabled` (`403 FEATURE_NOT_IN_PLAN`), and every locale must be one of the store's `supportedLocales`, otherwise `400 VALIDATION_ERROR`.
+         */
         patch: {
             parameters: {
                 query?: never;
@@ -4647,6 +4657,12 @@ export interface paths {
                         description?: string | null;
                         imageMediaId?: string | null;
                         sort?: number;
+                        translations?: {
+                            [key: string]: {
+                                title?: string;
+                                description?: string;
+                            };
+                        };
                     };
                 };
             };
@@ -4896,7 +4912,7 @@ export interface paths {
         put?: never;
         /**
          * Create a product
-         * @description Creates the product and its hidden default variant: `price`, `compareAtPrice`, `costPrice`, `sku`, `barcode`, `stock`, `lowStockThreshold`, `trackInventory`, `allowBackorder` and `weightGrams` go onto that variant. Add options later with `PUT /products/:id/options`. `descriptionHtml` is sanitised. `status` `active` sets `publishedAt` the first time. Opening stock is recorded in the inventory ledger. `409 PRODUCT_SLUG_TAKEN`, `409 VARIANT_SKU_TAKEN`, `402 PLAN_LIMIT_REACHED` (`products.max`, per environment), `422 CATEGORY_NOT_FOUND`.
+         * @description Creates the product and its hidden default variant: `price`, `compareAtPrice`, `costPrice`, `sku`, `barcode`, `stock`, `lowStockThreshold`, `trackInventory`, `allowBackorder` and `weightGrams` go onto that variant. Add options later with `PUT /products/:id/options`. `descriptionHtml` is sanitised. `status` `active` sets `publishedAt` the first time. Opening stock is recorded in the inventory ledger. `409 PRODUCT_SLUG_TAKEN`, `409 VARIANT_SKU_TAKEN`, `402 PLAN_LIMIT_REACHED` (`products.max`, per environment), `422 CATEGORY_NOT_FOUND`. `translations` (locale -> fields) need `multi_language.enabled` (`403 FEATURE_NOT_IN_PLAN`), and every locale must be one of the store's `supportedLocales`, otherwise `400 VALIDATION_ERROR`.
          */
         post: {
             parameters: {
@@ -5189,7 +5205,7 @@ export interface paths {
         head?: never;
         /**
          * Update a product
-         * @description Product fields, plus the default-variant fields (`price`, `stock`, ...) while the product has NO options; with options they are rejected with `422 PRODUCT_HAS_VARIANTS` (use the variants). `stock` here is a SET (ledger entry written). `categoryIds` and `tags` replace.
+         * @description Product fields, plus the default-variant fields (`price`, `stock`, ...) while the product has NO options; with options they are rejected with `422 PRODUCT_HAS_VARIANTS` (use the variants). `stock` here is a SET (ledger entry written). `categoryIds` and `tags` replace. `translations` (locale -> fields) need `multi_language.enabled` (`403 FEATURE_NOT_IN_PLAN`), and every locale must be one of the store's `supportedLocales`, otherwise `400 VALIDATION_ERROR`.
          */
         patch: {
             parameters: {
@@ -12749,7 +12765,7 @@ export interface paths {
         };
         /**
          * Store information
-         * @description The storefront shell: name, slug, currency, locales, timezone, contact, tagline, media ids, business hours, social links, policies, SEO, theme, announcement bar, tax, translations, maintenance flag, published pages index, public feature flags, payment methods and `status`. Cached per store; changes show immediately. `401 MISSING_API_KEY`, `401 INVALID_API_KEY`, `403 SECRET_KEY_NOT_ALLOWED`, `403 ORIGIN_NOT_ALLOWED`, `403 TENANT_SUSPENDED`.
+         * @description The storefront shell: name, slug, currency, locales, timezone, contact, tagline, media ids, business hours, social links, policies, SEO, theme, announcement bar, tax, translations, maintenance flag, published pages index (with translated titles), public feature flags, payment methods and `status`. Cached per store; changes show immediately. `401 MISSING_API_KEY`, `401 INVALID_API_KEY`, `403 SECRET_KEY_NOT_ALLOWED`, `403 ORIGIN_NOT_ALLOWED`, `403 TENANT_SUSPENDED`.
          */
         get: {
             parameters: {
@@ -12955,7 +12971,7 @@ export interface paths {
         };
         /**
          * A category
-         * @description With its breadcrumb (ancestors, root first) and direct children. Deleted: `404`.
+         * @description With its breadcrumb (ancestors, root first, each with name `translations`) and direct children. Deleted: `404`.
          */
         get: {
             parameters: {
@@ -13037,7 +13053,7 @@ export interface paths {
         };
         /**
          * A collection
-         * @description With the first page of its active products (collection order); page on with `GET /products?collection=<slug>&cursor=...`.
+         * @description With the first page of its active products (collection order); page on with `GET /products?collection=<slug>&cursor=...`. `translations` carries the collection `title` and `description` per locale.
          */
         get: {
             parameters: {
@@ -13119,7 +13135,7 @@ export interface paths {
         };
         /**
          * List products
-         * @description Filters: `q` (full text with prefix matching, plus partial title match), `category` (slug or id, includes subcategories), `collection` (slug), `minPrice`/`maxPrice` (the price range of the product overlaps), `tags` (comma separated, all required), `inStock`. Sort: `relevance` (with `q`), `newest`, `price_asc`, `price_desc`, `title`, `position` (collection order). Keyset cursor (`pageInfo.nextCursor`), stable across ties.
+         * @description Filters: `q` (full text with prefix matching, plus partial title match), `category` (slug or id, includes subcategories), `collection` (slug), `minPrice`/`maxPrice` (the price range of the product overlaps), `tags` (comma separated, all required), `inStock`. Sort: `relevance` (with `q`), `newest`, `price_asc`, `price_desc`, `title`, `position` (collection order). Keyset cursor (`pageInfo.nextCursor`), stable across ties. Every product summary carries `translations` (`{ locale: { title } }`, titles only) so a non-default-locale storefront needs no extra requests.
          */
         get: {
             parameters: {
@@ -13375,7 +13391,7 @@ export interface paths {
         };
         /**
          * Search
-         * @description Products (by relevance) and categories (name contains), small result sets.
+         * @description Products (by relevance) and categories (name contains), small result sets. Products carry title `translations`, categories name `translations`.
          */
         get: {
             parameters: {
@@ -13406,6 +13422,12 @@ export interface paths {
                                     id: string;
                                     slug: string;
                                     name: string;
+                                    /** @description locale -> `{ name }`; a locale appears only when the name is translated. */
+                                    translations: {
+                                        [key: string]: {
+                                            name: string;
+                                        };
+                                    };
                                     image: components["schemas"]["MediaImage"] | null;
                                 }[];
                             };
@@ -17288,6 +17310,12 @@ export interface components {
             id: string;
             slug: string;
             title: string;
+            /** @description locale -> `{ title }`; a locale appears only when the title is translated. */
+            translations: {
+                [key: string]: {
+                    title: string;
+                };
+            };
             tags: string[];
             hasVariants: boolean;
             minPrice: number;
@@ -17348,6 +17376,12 @@ export interface components {
                 id: string;
                 name: string;
                 slug: string;
+                /** @description locale -> `{ name }`; a locale appears only when the name is translated. */
+                translations: {
+                    [key: string]: {
+                        name: string;
+                    };
+                };
             }[];
         };
         CategoryInput: {
@@ -17421,6 +17455,12 @@ export interface components {
             type: "manual";
             imageMediaId: string | null;
             sort: number;
+            translations: {
+                [key: string]: {
+                    title?: string;
+                    description?: string;
+                };
+            };
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -17472,6 +17512,12 @@ export interface components {
                 id: string;
                 slug: string;
                 name: string;
+                /** @description locale -> `{ name }`; a locale appears only when the name is translated. */
+                translations: {
+                    [key: string]: {
+                        name: string;
+                    };
+                };
             }[];
             children: {
                 /** Format: uuid */
@@ -17506,6 +17552,12 @@ export interface components {
             title: string;
             description: string | null;
             image: components["schemas"]["MediaImageInput"] | null;
+            translations: {
+                [key: string]: {
+                    title?: string;
+                    description?: string;
+                };
+            };
             /** @description First page of the collection's active products (collection order); continue with `GET /products?collection=<slug>`. */
             products: {
                 data: components["schemas"]["StorefrontProductSummaryInput"][];
@@ -19493,10 +19545,16 @@ export interface components {
             };
             /** @description The storefront should show a maintenance page. */
             maintenanceMode: boolean;
-            /** @description Published custom pages (fetch one with `GET /v1/store/pages/:slug`). */
+            /** @description Published custom pages with their translated titles (fetch one with `GET /v1/store/pages/:slug`). */
             pages: {
                 slug: string;
                 title: string;
+                /** @description locale -> `{ title }`; a locale appears only when the title is translated. */
+                translations: {
+                    [key: string]: {
+                        title: string;
+                    };
+                };
             }[];
             /** @description Payment methods the checkout accepts. */
             paymentMethods: {
@@ -19737,6 +19795,12 @@ export interface components {
             variantId: string;
             productId: string | null;
             title: string | null;
+            /** @description Live product title per locale (`{ locale: { title } }`), for a storefront in another language; empty when the product has none or is gone. */
+            translations: {
+                [key: string]: {
+                    title: string;
+                };
+            };
             /** @description `null` for the hidden default variant. */
             variantTitle: string | null;
             sku: string | null;
@@ -20874,6 +20938,12 @@ export interface components {
             id: string;
             slug: string;
             title: string;
+            /** @description locale -> `{ title }`; a locale appears only when the title is translated. */
+            translations: {
+                [key: string]: {
+                    title: string;
+                };
+            };
             tags: string[];
             hasVariants: boolean;
             minPrice: number;
@@ -20934,6 +21004,12 @@ export interface components {
                 id: string;
                 name: string;
                 slug: string;
+                /** @description locale -> `{ name }`; a locale appears only when the name is translated. */
+                translations: {
+                    [key: string]: {
+                        name: string;
+                    };
+                };
             }[];
         };
         Category: {
@@ -21007,6 +21083,12 @@ export interface components {
             type: "manual";
             imageMediaId: string | null;
             sort: number;
+            translations: {
+                [key: string]: {
+                    title?: string;
+                    description?: string;
+                };
+            };
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -21058,6 +21140,12 @@ export interface components {
                 id: string;
                 slug: string;
                 name: string;
+                /** @description locale -> `{ name }`; a locale appears only when the name is translated. */
+                translations: {
+                    [key: string]: {
+                        name: string;
+                    };
+                };
             }[];
             children: {
                 /** Format: uuid */
@@ -21092,6 +21180,12 @@ export interface components {
             title: string;
             description: string | null;
             image: components["schemas"]["MediaImage"] | null;
+            translations: {
+                [key: string]: {
+                    title?: string;
+                    description?: string;
+                };
+            };
             /** @description First page of the collection's active products (collection order); continue with `GET /products?collection=<slug>`. */
             products: {
                 data: components["schemas"]["StorefrontProductSummary"][];
@@ -23079,10 +23173,16 @@ export interface components {
             };
             /** @description The storefront should show a maintenance page. */
             maintenanceMode: boolean;
-            /** @description Published custom pages (fetch one with `GET /v1/store/pages/:slug`). */
+            /** @description Published custom pages with their translated titles (fetch one with `GET /v1/store/pages/:slug`). */
             pages: {
                 slug: string;
                 title: string;
+                /** @description locale -> `{ title }`; a locale appears only when the title is translated. */
+                translations: {
+                    [key: string]: {
+                        title: string;
+                    };
+                };
             }[];
             /** @description Payment methods the checkout accepts. */
             paymentMethods: {
@@ -23323,6 +23423,12 @@ export interface components {
             variantId: string;
             productId: string | null;
             title: string | null;
+            /** @description Live product title per locale (`{ locale: { title } }`), for a storefront in another language; empty when the product has none or is gone. */
+            translations: {
+                [key: string]: {
+                    title: string;
+                };
+            };
             /** @description `null` for the hidden default variant. */
             variantTitle: string | null;
             sku: string | null;

@@ -86,13 +86,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
     { name: home('home'), href: '/' },
     { name: tc('shopTitle'), href: '/shop' },
     ...(category
-      ? [
-          {
-            name: category.name,
-            href: `/category/${category.slug}`,
-            lang: locale === 'en' ? undefined : 'en',
-          },
-        ]
+      ? (() => {
+          const crumb = localiseOr(category.translations, locale, 'name', category.name)
+          return [{ name: crumb.text, href: `/category/${category.slug}`, lang: crumb.lang }]
+        })()
       : []),
     { name: title.text, href: null, lang: title.lang },
   ]

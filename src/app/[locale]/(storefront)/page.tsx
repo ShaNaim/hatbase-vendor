@@ -118,8 +118,13 @@ export default async function HomePage({ params }: Props) {
       ) : null}
 
       {shown.map(({ config, collection }, index) => {
-        const title = localiseOr(undefined, locale, 'title', collection.title)
-        const blurb = localise(undefined, locale, 'description', collection.description)
+        const title = localiseOr(collection.translations, locale, 'title', collection.title)
+        const blurb = localise(
+          collection.translations,
+          locale,
+          'description',
+          collection.description,
+        )
         return (
           <section
             key={config.slug}

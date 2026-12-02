@@ -48,7 +48,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
               </h2>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {matches.map((c) => {
-                  const name = localiseOr(undefined, locale, 'name', c.name)
+                  const name = localiseOr(c.translations, locale, 'name', c.name)
                   return (
                     <li key={c.id}>
                       <Link

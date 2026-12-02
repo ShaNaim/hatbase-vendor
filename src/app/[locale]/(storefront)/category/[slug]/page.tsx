@@ -65,11 +65,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const trail: Crumb[] = [
     { name: home('home'), href: '/' },
     { name: t('shopTitle'), href: '/shop' },
-    ...c.breadcrumb.map((b) => ({
-      name: b.name,
-      href: `/category/${b.slug}`,
-      lang: locale === 'en' ? undefined : 'en',
-    })),
+    ...c.breadcrumb.map((b) => {
+      const crumb = localiseOr(b.translations, locale, 'name', b.name)
+      return { name: crumb.text, href: `/category/${b.slug}`, lang: crumb.lang }
+    }),
     { name: name.text, href: null, lang: name.lang },
   ]
   const site = publicEnv.siteUrl

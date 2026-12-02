@@ -50,9 +50,8 @@ export default async function CollectionPage({ params, searchParams }: Props) {
     searchParams,
   ])
   const filters = parseFilters(raw, { sorts: SORTS, defaultSort: 'position' })
-  // Collections have no translations in the API (feedback 6): English with lang="en" in Bengali.
-  const title = localise(undefined, locale, 'title', c.title)
-  const description = localise(undefined, locale, 'description', c.description)
+  const title = localise(c.translations, locale, 'title', c.title)
+  const description = localise(c.translations, locale, 'description', c.description)
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

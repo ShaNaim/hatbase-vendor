@@ -18,8 +18,7 @@ export function ProductCard({
 }) {
   const t = useTranslations('Catalog')
   const locale = useLocale() as Locale
-  // List items carry no translations (API feedback 6), so Bengali shows the English title.
-  const title = localiseOr(undefined, locale, 'title', product.title)
+  const title = localiseOr(product.translations, locale, 'title', product.title)
   return (
     <article className="group relative flex flex-col">
       <div className="relative aspect-square overflow-hidden rounded-lg bg-surface">

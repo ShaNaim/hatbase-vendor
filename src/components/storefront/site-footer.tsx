@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server'
 import { Link } from '@/i18n/navigation'
-import { localise } from '@/features/catalog/localise'
+import { localise, localiseOr } from '@/features/catalog/localise'
 import type { StoreInfo } from '@/features/catalog/types'
 import { formatDate } from '@/lib/format'
 import { safeExternalUrl } from '@/lib/safe-url'
@@ -86,13 +86,16 @@ export async function SiteFooter({ info }: { info?: StoreInfo | undefined }) {
                       <h2 className={`${headingClass} mt-4`}>{t('pages')}</h2>
                     ) : null}
                     <ul className="mt-2">
-                      {pages.map((p) => (
-                        <li key={p.slug}>
-                          <Link href={`/pages/${p.slug}`} className={linkClass}>
-                            {p.title}
-                          </Link>
-                        </li>
-                      ))}
+                      {pages.map((p) => {
+                        const title = localiseOr(p.translations, locale, 'title', p.title)
+                        return (
+                          <li key={p.slug}>
+                            <Link href={`/pages/${p.slug}`} lang={title.lang} className={linkClass}>
+                              {title.text}
+                            </Link>
+                          </li>
+                        )
+                      })}
                     </ul>
                   </>
                 ) : null}
