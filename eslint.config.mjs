@@ -33,5 +33,6 @@ export default tseslint.config(
       ],
     },
   },
+  { rules: { '@next/next/no-html-link-for-pages': 'off' } },
   prettier,
 )
