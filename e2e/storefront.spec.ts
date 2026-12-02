@@ -72,6 +72,7 @@ test('shop filters live in the URL and work without JavaScript', async ({ browse
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/en/shop')
+  await page.getByText('Filter and sort').click()
   await page.getByLabel('Sort by').selectOption('price_asc')
   await page.getByLabel('In stock only').check()
   await page.getByRole('button', { name: 'Apply' }).click()

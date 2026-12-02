@@ -28,7 +28,14 @@ const KEYS = {
  * real 404 (`notFound()`); everything else is a screen that is never cached
  * (these pages render per request) and is kept out of search engines.
  */
-export async function CatalogErrorScreen({ error }: { error: CatalogError }) {
+export async function CatalogErrorScreen({
+  error,
+  heading: Heading = 'h1',
+}: {
+  error: CatalogError
+  /** `h2` when the page around it already has its own h1. */
+  heading?: 'h1' | 'h2'
+}) {
   if (error.kind === 'not_found' || error.kind === 'bad_request') notFound()
   const kind: ScreenKind = error.kind
   const t = await getTranslations('Status')
@@ -43,7 +50,7 @@ export async function CatalogErrorScreen({ error }: { error: CatalogError }) {
         <div className="relative flex gap-4">
           <Icon className="mt-1 size-6 shrink-0 text-accent" aria-hidden />
           <div>
-            <h1 className="text-2xl font-bold sm:text-3xl">{t(titleKey)}</h1>
+            <Heading className="text-2xl font-bold sm:text-3xl">{t(titleKey)}</Heading>
             <p className="mt-2 text-muted-foreground">{t(bodyKey)}</p>
             {error.kind === 'unavailable' && error.requestId ? (
               <p className="mt-2 text-sm text-muted-foreground">

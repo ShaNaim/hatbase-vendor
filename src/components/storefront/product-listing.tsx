@@ -53,7 +53,7 @@ export async function ProductListing({
   if (!result.ok && result.error.kind === 'bad_request' && filters.cursor) {
     result = await listProducts(toApiQuery({ ...filters, cursor: undefined }, base))
   }
-  if (!result.ok) return <CatalogErrorScreen error={result.error} />
+  if (!result.ok) return <CatalogErrorScreen error={result.error} heading="h2" />
 
   const { data: products, pageInfo } = result.data
   const withoutCursor = { ...filters, cursor: undefined }

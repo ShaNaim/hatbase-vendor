@@ -26,7 +26,9 @@ export function Brand({ textClassName = 'text-foreground', name, logo }: Props) 
       ) : (
         <BrandMark className="size-9" />
       )}
-      <span className={`text-xl font-bold tracking-tight ${textClassName}`}>
+      <span
+        className={`text-base font-bold leading-tight tracking-tight sm:text-xl ${textClassName}`}
+      >
         {name ?? t('brand')}
       </span>
     </Link>

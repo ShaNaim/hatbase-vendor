@@ -22,6 +22,16 @@ import type {
 
 type Client = HaatbaseClient<PublicClientPaths>
 
+/** One line per failed call in the server log: what kind, never the key. */
+function logFailure(error: unknown) {
+  const e = toCatalogError(error)
+  const code = error instanceof Error && 'code' in error ? String(error.code) : ''
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : ''
+  console.error(
+    `[catalog] ${e.kind} ${code} ${error instanceof Error ? error.message : ''} ${cause}`.trim(),
+  )
+}
+
 /**
  * Runs one API call and turns every outcome into a `Result`.
  *
@@ -40,6 +50,7 @@ async function request<T>(
     const client = createPublicClient({ fetch: cachedFetch(options) })
     return ok((await unwrap(call(client))).data)
   } catch (error) {
+    logFailure(error)
     return fail(toCatalogError(error))
   }
 }
@@ -90,6 +101,7 @@ async function requestList(options: CacheOptions, args: ListProductsArgs) {
     const body = await unwrap(client.GET('/v1/store/products', { params: { query: args } }))
     return ok(body)
   } catch (error) {
+    logFailure(error)
     return fail(toCatalogError(error))
   }
 }
