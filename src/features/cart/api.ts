@@ -15,7 +15,46 @@ export type CartApiOptions = {
   /** Looked up on every call, so a test can swap `globalThis.fetch`. */
   fetch?: typeof fetch
   timeoutMs?: number
+  /**
+   * A signed-in shopper: every call goes to this site's own `/api/store` proxy, which adds the
+   * access token from the httpOnly cookie. No cart token, order token or key is sent from here.
+   */
+  member?: { origin: string; onExpired?: () => void }
 }
+
+/** The proxy lives at `/api/store/*`; the typed client asks for `/v1/store/*`, so the path is rewritten. */
+export function memberFetch(
+  origin: string,
+  doFetch: typeof fetch,
+  onExpired?: () => void,
+): (request: Request) => Promise<Response> {
+  return async (request) => {
+    const url = request.url.replace(`${origin}/api/v1/store/`, `${origin}/api/store/`)
+    const hasBody = request.method !== 'GET' && request.method !== 'HEAD'
+    const response = await doFetch(
+      new Request(url, {
+        method: request.method,
+        headers: request.headers,
+        ...(hasBody ? { body: await request.arrayBuffer() } : {}),
+        signal: request.signal,
+        credentials: 'same-origin',
+        cache: 'no-store',
+      }),
+    )
+    if (response.status === 401 && onExpired) {
+      const body: unknown = await response
+        .clone()
+        .json()
+        .catch(() => undefined)
+      const code = (body as { error?: { code?: unknown } } | undefined)?.error?.code
+      if (code === 'SESSION_EXPIRED') onExpired()
+    }
+    return response
+  }
+}
+
+/** What stands in for the cart token when the session cookie identifies the cart. */
+export const MEMBER_CART_TOKEN = 'session'
 
 /**
  * Every call the browser makes to `/v1/store/*`, straight to the API with the
@@ -23,18 +62,27 @@ export type CartApiOptions = {
  * Tokens are passed in; this file stores nothing.
  */
 export function createStoreApi(options: CartApiOptions) {
-  const doFetch = (request: Request) => (options.fetch ?? globalThis.fetch)(request)
+  const member = options.member
+  const rawFetch: typeof fetch = (input, init) => (options.fetch ?? globalThis.fetch)(input, init)
+  const doFetch = member
+    ? memberFetch(member.origin, rawFetch, member.onExpired)
+    : (request: Request) => (options.fetch ?? globalThis.fetch)(request)
   const client = makeClient<StorePaths>(
-    options.apiUrl,
-    { [PUBLISHABLE_KEY_HEADER]: options.publishableKey },
+    member ? `${member.origin}/api` : options.apiUrl,
+    member ? {} : { [PUBLISHABLE_KEY_HEADER]: options.publishableKey },
     doFetch,
   )
   const signal = () => AbortSignal.timeout(options.timeoutMs ?? 20_000)
-  const cartHeader = (token: string) => ({ 'x-cart-token': token })
+  // A signed-in shopper has no cart or order token: the cookie behind the proxy says who it is.
+  const cartHeader = (token: string) =>
+    ({ 'x-cart-token': member ? undefined : token }) as { 'x-cart-token': string }
+  const orderHeader = (token: string) =>
+    ({ 'x-order-token': member ? undefined : token }) as { 'x-order-token': string }
 
   return {
     async createCart(): Promise<{ cart: Cart; token: string }> {
       const body = await unwrap(client.POST('/v1/store/cart', { signal: signal() }))
+      if (member) return { cart: body.data, token: MEMBER_CART_TOKEN }
       if (!body.token) throw new Error('The API returned no cart token')
       return { cart: body.data, token: body.token }
     },
@@ -128,7 +176,7 @@ export function createStoreApi(options: CartApiOptions) {
     async getOrder(id: string, orderToken: string): Promise<Order> {
       const body = await unwrap(
         client.GET('/v1/store/orders/{id}', {
-          params: { path: { id }, header: { 'x-order-token': orderToken } },
+          params: { path: { id }, header: orderHeader(orderToken) },
           signal: signal(),
         }),
       )
@@ -146,7 +194,7 @@ export function createStoreApi(options: CartApiOptions) {
     async confirmOrder(id: string, orderToken: string, otp: string): Promise<Order> {
       const body = await unwrap(
         client.POST('/v1/store/orders/{id}/confirm', {
-          params: { path: { id }, header: { 'x-order-token': orderToken } },
+          params: { path: { id }, header: orderHeader(orderToken) },
           body: { otp },
           signal: signal(),
         }),
@@ -156,7 +204,7 @@ export function createStoreApi(options: CartApiOptions) {
     async resendCode(id: string, orderToken: string): Promise<void> {
       await unwrap(
         client.POST('/v1/store/orders/{id}/confirm/resend', {
-          params: { path: { id }, header: { 'x-order-token': orderToken } },
+          params: { path: { id }, header: orderHeader(orderToken) },
           signal: signal(),
         }),
       )
@@ -164,7 +212,7 @@ export function createStoreApi(options: CartApiOptions) {
     async startPayment(id: string, orderToken: string, returnUrl?: string) {
       const body = await unwrap(
         client.POST('/v1/store/orders/{id}/payments', {
-          params: { path: { id }, header: { 'x-order-token': orderToken } },
+          params: { path: { id }, header: orderHeader(orderToken) },
           body: returnUrl ? { returnUrl } : {},
           signal: signal(),
         }),
@@ -173,18 +221,20 @@ export function createStoreApi(options: CartApiOptions) {
     },
     /** The invoice as a Blob, fetched with the header (a plain link could not send it). */
     async invoicePdf(id: string, orderToken: string): Promise<Blob> {
-      const url = `${options.apiUrl}/v1/store/orders/${encodeURIComponent(id)}/invoice.pdf`
+      const path = `/v1/store/orders/${encodeURIComponent(id)}/invoice.pdf`
       let res: Response
       try {
-        res = await (options.fetch ?? globalThis.fetch)(
-          new Request(url, {
-            headers: {
-              [PUBLISHABLE_KEY_HEADER]: options.publishableKey,
-              'x-order-token': orderToken,
-            },
-            signal: signal(),
-          }),
-        )
+        res = member
+          ? await doFetch(new Request(`${member.origin}/api${path}`, { signal: signal() }))
+          : await (options.fetch ?? globalThis.fetch)(
+              new Request(`${options.apiUrl}${path}`, {
+                headers: {
+                  [PUBLISHABLE_KEY_HEADER]: options.publishableKey,
+                  'x-order-token': orderToken,
+                },
+                signal: signal(),
+              }),
+            )
       } catch (cause) {
         throw errorFromNetwork(cause)
       }

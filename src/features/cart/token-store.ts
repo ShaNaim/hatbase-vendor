@@ -93,3 +93,18 @@ export function createTokenStore(
     },
   }
 }
+
+/**
+ * For a signed-in shopper the cart is the one behind the session cookie, so there is no
+ * token to keep: this store always answers with a fixed marker, ignores writes, and passes
+ * on the "cart changed" signals other tabs send (those still ride the guest store's channel).
+ */
+export function createMemberTokenStore(guest: TokenStore, marker: string): TokenStore {
+  return {
+    get: () => marker,
+    set: () => undefined,
+    clear: () => undefined,
+    bump: () => guest.bump(),
+    subscribe: (listener) => guest.subscribe(listener),
+  }
+}
