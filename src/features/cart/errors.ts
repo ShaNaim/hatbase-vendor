@@ -91,6 +91,14 @@ const BY_CODE: Record<string, Pick<ErrorView, 'key' | 'kind'>> = {
   PDF_UNAVAILABLE: { key: 'pdfUnavailable', kind: 'other' },
   ORIGIN_NOT_ALLOWED: { key: 'originNotAllowed', kind: 'other' },
   VALIDATION_ERROR: { key: 'validation', kind: 'input' },
+  INVALID_CREDENTIALS: { key: 'invalidCredentials', kind: 'input' },
+  ACCOUNT_DISABLED: { key: 'accountDisabled', kind: 'closed' },
+  EMAIL_TAKEN: { key: 'emailTaken', kind: 'input' },
+  PHONE_TAKEN: { key: 'phoneTaken', kind: 'input' },
+  CURRENT_PASSWORD_INVALID: { key: 'currentPasswordInvalid', kind: 'input' },
+  ADDRESS_LIMIT_REACHED: { key: 'addressLimit', kind: 'limit' },
+  SESSION_EXPIRED: { key: 'sessionExpired', kind: 'other' },
+  TOKEN_INVALID: { key: 'tokenInvalid', kind: 'input' },
 }
 
 /** One place that turns any failure into words (keys) for the shopper. */
