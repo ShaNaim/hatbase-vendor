@@ -43,7 +43,7 @@ export default async function StorefrontLayout({ children, params }: Props) {
     info && bar?.enabled ? localise(info.translations, locale, 'announcement', bar.text) : null
 
   return (
-    <CartProvider>
+    <CartProvider features={{ wishlist: info?.features['wishlist.enabled'] === true }}>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-md focus:bg-accent focus:px-4 focus:font-semibold focus:text-accent-foreground"

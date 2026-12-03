@@ -29,6 +29,8 @@ vi.mock('@/i18n/navigation', () => ({
       {children as string}
     </a>
   ),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/',
 }))
 vi.mock('next-intl', async () => {
   const actual = await vi.importActual<Intl>('next-intl')
@@ -173,6 +175,7 @@ describe('ProductPurchase', () => {
         options={options}
         variants={variants}
         initialVariantId="v1"
+        productId="p1"
         productTitle="Pot"
         title={<h1>Pot</h1>}
         description={null}

@@ -28,6 +28,7 @@ vi.mock('@/i18n/navigation', () => ({
     </a>
   ),
   useRouter: () => ({ push: state.push, replace: state.replace }),
+  usePathname: () => '/',
 }))
 vi.mock('next-intl', async () => {
   const actual = await vi.importActual<Intl>('next-intl')

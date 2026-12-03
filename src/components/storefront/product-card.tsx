@@ -3,6 +3,7 @@ import { localiseOr } from '@/features/catalog/localise'
 import type { ProductSummary } from '@/features/catalog/types'
 import { Link } from '@/i18n/navigation'
 import type { Locale } from '@/i18n/routing'
+import { WishlistHeart } from '@/components/account/wishlist-heart'
 import { PriceText } from './price-text'
 import { StoreImage } from './store-image'
 
@@ -31,6 +32,7 @@ export function ProductCard({
             className="size-full object-cover transition-transform group-hover:scale-105"
           />
         ) : null}
+        <WishlistHeart productId={product.id} title={title.text} className="absolute end-2 top-2" />
         {product.inStock ? null : (
           <span className="absolute start-2 top-2 rounded-md bg-foreground px-2 py-0.5 text-sm font-semibold text-background">
             {t('soldOut')}

@@ -19,6 +19,7 @@ import {
 import { variantPriceView } from '@/features/catalog/price'
 import type { Locale } from '@/i18n/routing'
 import { cn } from '@/lib/utils'
+import { WishlistHeart } from '@/components/account/wishlist-heart'
 import { AddToCart } from '@/components/commerce/add-to-cart'
 import { StoreImage } from './store-image'
 
@@ -53,6 +54,7 @@ type Props = {
   description: ReactNode
   /** Words the server already translated, so this file needs no per-product text. */
   productTitle: string
+  productId: string
 }
 
 const GALLERY_SIZES = '(min-width: 1024px) 560px, 100vw'
@@ -69,6 +71,7 @@ export function ProductPurchase({
   title,
   description,
   productTitle,
+  productId,
 }: Props) {
   const t = useTranslations('Product')
   const locale = useLocale() as Locale
@@ -179,7 +182,20 @@ export function ProductPurchase({
           </div>
         ) : null}
 
-        <AddToCart variantId={variant.id} inStock={variant.inStock} productTitle={productTitle} />
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <AddToCart
+              variantId={variant.id}
+              inStock={variant.inStock}
+              productTitle={productTitle}
+            />
+          </div>
+          <WishlistHeart
+            productId={productId}
+            title={productTitle}
+            className="border-2 border-border"
+          />
+        </div>
         {description}
       </div>
     </div>

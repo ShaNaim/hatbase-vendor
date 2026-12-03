@@ -148,6 +148,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           variants={variants}
           initialVariantId={start?.id ?? ''}
           productTitle={title.text}
+          productId={p.id}
           title={
             <h1 className="text-3xl font-bold sm:text-4xl" lang={title.lang}>
               {title.text}
