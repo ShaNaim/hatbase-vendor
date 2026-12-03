@@ -69,6 +69,15 @@ export function createSessionClient(deps: SessionClientDeps) {
       deps.auth.notify()
       return { customer: answer.customer, next: answer.next }
     },
+    /** Asks who is signed in; the server re-sets the first-name hint, so a renamed shopper sees it at once. */
+    async refreshHint(): Promise<void> {
+      try {
+        await doFetch('/api/account/me', { credentials: 'same-origin' })
+        deps.auth.notify()
+      } catch {
+        // The hint stays as it was.
+      }
+    },
     async signOut(): Promise<void> {
       try {
         await post('/api/account/logout')

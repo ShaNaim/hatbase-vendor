@@ -23,7 +23,7 @@ const registerBody = z
   .object({
     email: email.optional(),
     phone: phone.optional(),
-    password: password.min(8),
+    password: password.min(10),
     name: z.string().trim().min(1).max(120),
     acceptsMarketing: z.boolean().optional(),
     whatsappOptIn: z.boolean().optional(),

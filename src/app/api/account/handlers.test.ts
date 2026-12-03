@@ -156,7 +156,7 @@ describe('login, register and the guest cart handover', () => {
       req('/api/account/register', {
         body: {
           email: 'r@x.example',
-          password: 'longenough',
+          password: 'longenough1',
           name: 'Rahim',
           locale: 'bn',
           cartToken: 'GUEST-CART-TOKEN',
