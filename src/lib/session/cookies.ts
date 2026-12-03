@@ -11,7 +11,8 @@ import {
 import { profileCookieValue, type Profile } from './profile'
 
 export type CookieOptions = {
-  httpOnly: true
+  /** Always true for tokens; only a hint cookie (no token, no secret) may be readable by scripts. */
+  httpOnly: boolean
   sameSite: 'lax'
   secure: boolean
   path: string
@@ -22,11 +23,22 @@ export type CookieSpec = { name: string; value: string; options: CookieOptions }
 /** What the login and refresh endpoints return. Never leaves the server. */
 export type SessionTokens = { accessToken: string; refreshToken: string; expiresIn?: number }
 
+/** Shared by the staff and customer sessions: only the path (and the hint's `httpOnly`) differ. */
 export function cookieOptions(
   maxAge: number,
   secure: boolean = process.env.NODE_ENV === 'production',
+  path: string = COOKIE_PATH,
+  httpOnly = true,
 ): CookieOptions {
-  return { httpOnly: true, sameSite: 'lax', secure, path: COOKIE_PATH, maxAge }
+  return { httpOnly, sameSite: 'lax', secure, path, maxAge }
+}
+
+/** Seconds an access cookie lives: what the API said, else the default. */
+export function accessMaxAge(expiresIn: number | undefined): number {
+  return Math.max(
+    1,
+    Math.floor(expiresIn && expiresIn > 0 ? expiresIn : DEFAULT_ACCESS_MAX_AGE_SECONDS),
+  )
 }
 
 /** Cookies to set after a login or refresh. The env cookie is only set when given. */
@@ -35,12 +47,7 @@ export function sessionCookies(
   profile: Profile,
   opts: { env?: StaffEnv; secure?: boolean } = {},
 ): CookieSpec[] {
-  const access = Math.max(
-    1,
-    Math.floor(
-      tokens.expiresIn && tokens.expiresIn > 0 ? tokens.expiresIn : DEFAULT_ACCESS_MAX_AGE_SECONDS,
-    ),
-  )
+  const access = accessMaxAge(tokens.expiresIn)
   const specs: CookieSpec[] = [
     { name: ACCESS_COOKIE, value: tokens.accessToken, options: cookieOptions(access, opts.secure) },
     {
