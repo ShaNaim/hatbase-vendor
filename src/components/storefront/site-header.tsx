@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { Link } from '@/i18n/navigation'
 import type { NavCategory } from '@/features/catalog/nav'
 import type { ApiImage } from '@/features/catalog/types'
+import { AccountLink } from '@/components/account/account-link'
 import { CartLink } from '@/components/commerce/cart-link'
 import { Brand } from './brand'
 import { LanguageToggle } from './language-toggle'
@@ -59,6 +60,7 @@ export async function SiteHeader({ name, logo, categories }: Props) {
             <Search className="size-5" aria-hidden />
             <span className="sr-only">{t('search')}</span>
           </Link>
+          <AccountLink />
           <CartLink />
           <LanguageToggle />
           <MobileNav categories={categories} />
