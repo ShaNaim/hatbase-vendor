@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { HaatbaseError } from '@/lib/haatbase/errors'
 import type { CheckoutBody, CheckoutResult } from '@/features/cart/types'
 import { DISTRICTS, DIVISIONS, isDistrict } from './districts'
-import { createAttemptStore, isUncertain, stableStringify } from './idempotency'
+import {
+  createAttemptStore,
+  isUncertain,
+  memberRef,
+  sameCart,
+  stableStringify,
+} from './idempotency'
 import { createOrderTokens, ORDER_TOKEN_TTL_MS } from './order-tokens'
 import { cartSignature, createOrderPlacer } from './place-order'
 import { normaliseCode, normalisePhone, toAsciiDigits } from './phone'
@@ -342,5 +348,63 @@ describe('order tokens', () => {
     expect(createOrderTokens('pk_c', Date.now, storage).get('o')).toBeNull()
     storage.setItem('haatbase.orders.pk_d', JSON.stringify({ o: { token: 5 } }))
     expect(createOrderTokens('pk_d', Date.now, storage).get('o')).toBeNull()
+  })
+})
+
+describe('idempotency for a signed-in shopper', () => {
+  it('uses a stable reference instead of a cart token', () => {
+    expect(memberRef('cart-1')).toBe('member:cart-1')
+    expect(sameCart('member:cart-1', 'member:cart-2')).toBe(true)
+    expect(sameCart('tok-a', 'tok-a')).toBe(true)
+    expect(sameCart('tok-a', 'tok-b')).toBe(false)
+    // A guest token never counts as a member's cart, or the other way round.
+    expect(sameCart('tok-a', 'member:cart-1')).toBe(false)
+    expect(sameCart(undefined, 'member:x')).toBe(false)
+  })
+  it('keeps an earlier attempt when the order was made and a new cart has a new id', () => {
+    let n = 0
+    const storage = memoryStorage()
+    const store = createAttemptStore('pk_m', storage, Date.now, () => `key-${++n}`)
+    store.begin('body-1', { body: {}, cartToken: memberRef('cart-old') })
+    // The answer was lost, the order exists, the customer now has a different live cart.
+    const next = store.begin('body-1-edited', { body: {}, cartToken: memberRef('cart-new') })
+    expect(next.earlier?.map((e) => e.key)).toEqual(['key-1'])
+  })
+  it('does not carry a guest attempt over to a member cart', () => {
+    let n = 0
+    const store = createAttemptStore('pk_m', memoryStorage(), Date.now, () => `key-${++n}`)
+    store.begin('b1', { body: {}, cartToken: 'guest-token' })
+    expect(store.begin('b2', { body: {}, cartToken: memberRef('c') }).earlier).toBeUndefined()
+  })
+  it('sends the same key again after a lost answer, never a second order', async () => {
+    const storage = memoryStorage()
+    let n = 0
+    const attempts = createAttemptStore('pk_m', storage, Date.now, () => `key-${++n}`)
+    const checkout = vi
+      .fn<(token: string, key: string, b: CheckoutBody) => Promise<CheckoutResult>>()
+      .mockRejectedValueOnce(err(0, 'NETWORK_ERROR'))
+      .mockResolvedValueOnce(order)
+    const p = createOrderPlacer({ api: { checkout }, attempts, cartToken: () => memberRef('c1') })
+    expect((await p.place(body(), 'sig')).kind).toBe('uncertain')
+    expect((await p.place(body(), 'sig')).kind).toBe('placed')
+    expect(checkout.mock.calls.map((c) => c[1])).toEqual(['key-1', 'key-1'])
+    expect(attempts.current()).toBeNull()
+  })
+  it('recovers an earlier attempt after the order was made under another cart id', async () => {
+    const storage = memoryStorage()
+    let n = 0
+    const attempts = createAttemptStore('pk_m', storage, Date.now, () => `key-${++n}`)
+    const checkout = vi
+      .fn<(token: string, key: string, b: CheckoutBody) => Promise<CheckoutResult>>()
+      .mockRejectedValueOnce(err(0, 'NETWORK_ERROR')) // attempt 1: answer lost
+      .mockRejectedValueOnce(err(409, 'CART_ALREADY_CHECKED_OUT')) // attempt 2 sees it spent
+      .mockResolvedValueOnce(order) // replay of attempt 1
+    let cart = 'c1'
+    const p = createOrderPlacer({ api: { checkout }, attempts, cartToken: () => memberRef(cart) })
+    await p.place(body(), 'sig-1')
+    cart = 'c2'
+    const out = await p.place(body({ customerNote: 'changed' }), 'sig-2')
+    expect(out).toEqual({ kind: 'placed', result: order })
+    expect(checkout.mock.calls.map((c) => c[1])).toEqual(['key-1', 'key-2', 'key-1'])
   })
 })

@@ -26,6 +26,22 @@ export type Attempt = {
   earlier?: Unanswered[]
 }
 
+/** The prefix of the stable "cart token" a signed-in shopper's attempts carry (they have no token). */
+export const MEMBER_REF = 'member:'
+
+/**
+ * A signed-in shopper has one live cart at a time, and after an order the next one has a new id.
+ * So their earlier attempts count as "the same cart" whatever the id (the API decides what an old
+ * key still means), while a guest's attempt only counts for the very same token.
+ */
+export function sameCart(a: string | undefined, b: string | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return a === b || (a.startsWith(MEMBER_REF) && b.startsWith(MEMBER_REF))
+}
+
+/** The attempt reference for a signed-in shopper's cart (see `Attempt.request.cartToken`). */
+export const memberRef = (cartId: string) => `${MEMBER_REF}${cartId}`
+
 export type Unanswered = { key: string; request: NonNullable<Attempt['request']> }
 
 const MAX_EARLIER = 3
@@ -112,7 +128,7 @@ export function createAttemptStore(
           : []
       )
         // Another cart's attempt cannot have checked this cart out.
-        .filter((e) => e.request.cartToken === request?.cartToken)
+        .filter((e) => sameCart(e.request.cartToken, request?.cartToken))
         .slice(0, MAX_EARLIER)
       const attempt: Attempt = {
         key: makeKey(),
