@@ -6,6 +6,7 @@ import { Download } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useErrorText } from '@/components/commerce/use-error-text'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { MEMBER_CART_TOKEN, type StoreApi } from '@/features/cart/api'
 import { useCartContext } from '@/features/cart/provider'
 import type { Order } from '@/features/cart/types'
 import { createOrderTokens } from '@/features/checkout/order-tokens'
@@ -46,11 +47,16 @@ export function OrderView({ id, returned, pay }: { id: string; returned: boolean
     () => undefined,
   )
 
-  const key = ['order', ctx?.publishableKey, id] as const
+  // A guest order opens with its access token, straight from the browser. A signed-in shopper's
+  // own order opens with the session cookie, through this site's proxy (no token is kept for it).
+  const via = token ? 'guest' : ctx?.signedIn ? 'member' : 'none'
+  const orderApi = (via === 'guest' ? ctx?.directApi : ctx?.api) as StoreApi
+  const orderToken = token ?? MEMBER_CART_TOKEN
+  const key = ['order', ctx?.publishableKey, id, via] as const
   const query = useQuery({
     queryKey: key,
-    queryFn: () => (ctx as NonNullable<typeof ctx>).api.getOrder(id, token as string),
-    enabled: Boolean(ctx && token),
+    queryFn: () => orderApi.getOrder(id, orderToken),
+    enabled: Boolean(ctx && via !== 'none'),
     retry: (count, error) =>
       !(error instanceof HaatbaseError && error.status > 0 && error.status < 500) && count < 2,
     refetchInterval: (q) => {
@@ -90,7 +96,7 @@ export function OrderView({ id, returned, pay }: { id: string; returned: boolean
       </p>
     )
   }
-  if (token === null) return <NoAccess />
+  if (via === 'none') return <NoAccess />
   if (query.isError) {
     const e = query.error
     if (e instanceof HaatbaseError && (e.status === 404 || e.status === 401))
@@ -149,8 +155,8 @@ export function OrderView({ id, returned, pay }: { id: string; returned: boolean
       {awaiting ? (
         <CodeEntry
           order={order}
-          orderToken={token}
-          api={ctx.api}
+          orderToken={orderToken}
+          api={orderApi}
           testMode={testMode}
           onOrder={setOrder}
           onStale={() => void query.refetch()}
@@ -164,7 +170,8 @@ export function OrderView({ id, returned, pay }: { id: string; returned: boolean
       {order.paymentMethod === 'online' ? (
         <PaymentBox
           order={order}
-          token={token}
+          api={orderApi}
+          token={orderToken}
           returned={returned}
           autoPay={pay}
           waiting={Boolean(waiting)}
@@ -231,7 +238,7 @@ export function OrderView({ id, returned, pay }: { id: string; returned: boolean
         </section>
       </div>
 
-      <InvoiceButton order={order} token={token} />
+      <InvoiceButton order={order} api={orderApi} token={orderToken} />
       <p className="text-sm text-muted-foreground">
         {t('saveNote')}{' '}
         <Link href="/track" className="underline">
@@ -269,6 +276,7 @@ function NoAccess({ notFound = false }: { notFound?: boolean }) {
 
 function PaymentBox({
   order,
+  api,
   token,
   returned,
   autoPay,
@@ -278,6 +286,7 @@ function PaymentBox({
   onRecheck,
 }: {
   order: Order
+  api: StoreApi
   token: string
   returned: boolean
   autoPay: boolean
@@ -303,7 +312,7 @@ function PaymentBox({
     setPending(true)
     setError(null)
     try {
-      const payment = await ctx.api.startPayment(
+      const payment = await api.startPayment(
         order.id,
         token,
         `${window.location.origin}/${locale}/order/return`,
@@ -373,7 +382,7 @@ function PaymentBox({
   )
 }
 
-function InvoiceButton({ order, token }: { order: Order; token: string }) {
+function InvoiceButton({ order, api, token }: { order: Order; api: StoreApi; token: string }) {
   const t = useTranslations('Order')
   const ctx = useCartContext()
   const errors = useErrorText()
@@ -386,7 +395,7 @@ function InvoiceButton({ order, token }: { order: Order; token: string }) {
     setPending(true)
     setError(null)
     try {
-      const blob = await ctx.api.invoicePdf(order.id, token)
+      const blob = await api.invoicePdf(order.id, token)
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url

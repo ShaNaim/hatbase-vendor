@@ -137,3 +137,12 @@ export const DISTRICTS: District[] = DIVISIONS.flatMap((v) => v.districts)
 export function isDistrict(value: string): boolean {
   return DISTRICTS.some((x) => x.name === value)
 }
+
+/** The label for a district name the API gave back (the canonical English one), in `locale`. */
+export function districtLabel(name: string, locale: 'en' | 'bn'): string {
+  for (const division of DIVISIONS) {
+    const hit = division.districts.find((x) => x.name === name)
+    if (hit) return locale === 'bn' ? hit.bn : hit.name
+  }
+  return name
+}

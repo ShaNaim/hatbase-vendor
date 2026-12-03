@@ -47,7 +47,8 @@ export function RecoverView() {
     try {
       const { cart, token: fresh } = await ctx.api.recover(token)
       setToken(null)
-      if (fresh) ctx.tokens.set(fresh)
+      // A guest cart's new token belongs to the browser's guest slot, whoever is signed in.
+      if (fresh) ctx.guestTokens.set(fresh)
       actions?.adopt(cart)
       ctx.tokens.bump()
       router.push('/cart')

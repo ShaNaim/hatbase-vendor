@@ -55,7 +55,7 @@ export function TrackForm() {
     setPending(true)
     setResult(null)
     try {
-      setResult(await ctx.api.trackOrder(digits, p.e164))
+      setResult(await ctx.directApi.trackOrder(digits, p.e164))
     } catch (err) {
       setProblem(
         err instanceof HaatbaseError && err.status === 404
