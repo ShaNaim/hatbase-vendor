@@ -10,12 +10,15 @@ import { StoreImage } from '@/components/storefront/store-image'
 import { Totals } from '@/components/commerce/totals'
 import { useErrorText } from '@/components/commerce/use-error-text'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { ADDRESSES_KEY, ME_KEY } from '@/features/account/keys'
+import { toAddressInput } from '@/features/account/schemas'
+import type { Address } from '@/features/account/types'
 import { saveCheckoutFlash } from '@/features/cart/flash'
 import { localise } from '@/features/catalog/localise'
-import { useCart, useCartActions, useCartContext } from '@/features/cart/provider'
+import { cartKey, useCart, useCartActions, useCartContext } from '@/features/cart/provider'
 import type { Cart, ShippingRates } from '@/features/cart/types'
-import { DIVISIONS } from '@/features/checkout/districts'
-import { createAttemptStore } from '@/features/checkout/idempotency'
+import { DIVISIONS, districtLabel } from '@/features/checkout/districts'
+import { createAttemptStore, memberRef } from '@/features/checkout/idempotency'
 import { createOrderTokens } from '@/features/checkout/order-tokens'
 import { normalisePhone } from '@/features/checkout/phone'
 import {
@@ -83,6 +86,27 @@ export function CheckoutForm({
   const phoneText = values.phone ?? ''
   const phone = phoneText.trim() === '' ? null : normalisePhone(phoneText)
 
+  // A signed-in shopper: contact from their account, saved addresses to pick from.
+  const member = Boolean(ctx?.signedIn)
+  const meQuery = useQuery({
+    queryKey: ME_KEY,
+    queryFn: () => (ctx as NonNullable<typeof ctx>).accountApi.me(),
+    enabled: member,
+    retry: false,
+  })
+  const addressesQuery = useQuery({
+    queryKey: ADDRESSES_KEY,
+    queryFn: () => (ctx as NonNullable<typeof ctx>).accountApi.addresses(),
+    enabled: member,
+    retry: false,
+  })
+  const saved = useMemo(() => addressesQuery.data ?? [], [addressesQuery.data])
+  /** The id of the chosen saved address, "new" for typing one, null until decided. */
+  const [choice, setChoice] = useState<string | null>(null)
+  const [saveIt, setSaveIt] = useState(false)
+  const pendingSave = useRef<CheckoutValues | null>(null)
+  const prefilled = useRef(false)
+
   // Restore a draft after a reload (not during the server render, which has no storage).
   const restored = useRef(false)
   useEffect(() => {
@@ -96,11 +120,58 @@ export function CheckoutForm({
     saveDraft(ctx.publishableKey, { ...emptyValues, ...(values as CheckoutValues) })
   }, [ctx, values])
 
+  const pick = (a: Address) => {
+    setChoice(a.id)
+    setValue('name', a.name)
+    setValue('phone', a.phone)
+    setValue('line1', a.line1)
+    setValue('line2', a.line2 ?? '')
+    setValue('area', a.area ?? '')
+    setValue('district', a.district)
+    setValue('postalCode', a.postalCode ?? '')
+  }
+  const chooseNew = () => {
+    setChoice('new')
+    for (const f of ['line1', 'line2', 'area', 'district', 'postalCode'] as const) setValue(f, '')
+  }
+  // Fill what is still empty from the account, once (a restored draft wins).
+  useEffect(() => {
+    const me = meQuery.data
+    if (!member || !me || prefilled.current || !restored.current) return
+    prefilled.current = true
+    if (!getValues('email') && me.email) setValue('email', me.email)
+    if (!getValues('name') && me.name) setValue('name', me.name)
+    if (!getValues('phone') && me.phone) setValue('phone', me.phone)
+    if (!getValues('whatsappOptIn') && me.whatsappOptIn) setValue('whatsappOptIn', true)
+  }, [member, meQuery.data, getValues, setValue])
+  // The default saved address is chosen for them, unless they were in the middle of typing one.
+  useEffect(() => {
+    if (!member || choice !== null || !addressesQuery.isSuccess || !restored.current) return
+    const first = saved.find((a) => a.isDefault) ?? saved[0]
+    // One-time start-up from fetched data, so the state is set here rather than derived.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (getValues('line1') || !first) setChoice('new')
+    else pick(first)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [member, choice, addressesQuery.isSuccess, saved])
+
   const attempts = useMemo(() => (ctx ? createAttemptStore(ctx.publishableKey) : null), [ctx])
+  // A signed-in shopper has no cart token: their attempts are tied to the cart's id instead.
+  const signedIn = Boolean(ctx?.signedIn)
   const placer = useMemo(
     () =>
       ctx && attempts
-        ? createOrderPlacer({ api: ctx.api, attempts, cartToken: () => ctx.tokens.get() })
+        ? createOrderPlacer({
+            api: ctx.api,
+            attempts,
+            cartToken: () => {
+              if (!ctx.signedIn) return ctx.tokens.get()
+              const live = ctx.queryClient.getQueryData<Cart | null>(
+                cartKey(ctx.publishableKey, 'member'),
+              )
+              return live ? memberRef(live.id) : null
+            },
+          })
         : null,
     [ctx, attempts],
   )
@@ -180,6 +251,7 @@ export function CheckoutForm({
       setSending(false)
       return
     }
+    pendingSave.current = saveIt && choice === 'new' ? v : null
     try {
       const outcome = await placer.place(body, signature)
       handle(outcome)
@@ -206,7 +278,29 @@ export function CheckoutForm({
     if (!ctx || !actions) return
     if (outcome.kind === 'placed') {
       const { order, payment, accessToken } = outcome.result
-      if (accessToken) createOrderTokens(ctx.publishableKey).save(order.id, accessToken)
+      // A signed-in shopper opens their orders with the session; only a guest needs a token kept.
+      if (accessToken && !ctx.signedIn)
+        createOrderTokens(ctx.publishableKey).save(order.id, accessToken)
+      const toSave = pendingSave.current
+      if (toSave && member) {
+        const input = toAddressInput({
+          label: '',
+          name: toSave.name,
+          phone: toSave.phone,
+          line1: toSave.line1,
+          line2: toSave.line2,
+          area: toSave.area,
+          district: toSave.district,
+          postalCode: toSave.postalCode,
+          isDefault: saved.length === 0,
+        })
+        // Best effort and after the order: a failure here must never touch the order.
+        if (input)
+          void ctx.accountApi
+            .createAddress(input)
+            .then(() => ctx.queryClient.invalidateQueries({ queryKey: ADDRESSES_KEY }))
+            .catch(() => undefined)
+      }
       clearDraft(ctx.publishableKey)
       setLeaving(true)
       actions.forget()
@@ -290,7 +384,9 @@ export function CheckoutForm({
       </p>
     )
   }
-  if (earlier && (!hasToken || (status === 'ready' && !cart)) && attempts?.current()?.request) {
+  // A signed-in shopper always has a cart: after an order that went through, it is a new, empty one.
+  const cartMissing = status === 'ready' && (!cart || (signedIn && cart.items.length === 0))
+  if (earlier && (!hasToken || cartMissing) && attempts?.current()?.request) {
     return (
       <section className="mt-6 max-w-xl" aria-live="polite">
         <h2 className="text-2xl font-bold">{t('earlierTitle')}</h2>
@@ -344,6 +440,8 @@ export function CheckoutForm({
       />
     )
   }
+
+  const showFields = !(member && saved.length > 0 && choice !== 'new')
 
   const errorText = (name: keyof CheckoutValues) => {
     const m = formState.errors[name]?.message
@@ -400,6 +498,18 @@ export function CheckoutForm({
 
         <fieldset className="grid gap-4">
           <legend className={legend}>{t('contact')}</legend>
+          {member ? (
+            <p className="text-sm text-muted-foreground">
+              {t('signedInAs', { name: meQuery.data?.name ?? ctx.auth.name() ?? '' })}
+            </p>
+          ) : (
+            <p className="text-sm">
+              {t('loginPrompt')}{' '}
+              <Link href="/account/login?next=/checkout" className="font-semibold underline">
+                {t('loginLink')}
+              </Link>
+            </p>
+          )}
           <div>
             <label htmlFor={`${uid}-phone`} className="font-semibold">
               {t('phone')}
@@ -448,100 +558,159 @@ export function CheckoutForm({
 
         <fieldset className="grid gap-4">
           <legend className={legend}>{t('address')}</legend>
-          <div>
-            <label htmlFor={`${uid}-name`} className="font-semibold">
-              {t('name')}
-            </label>
-            <input
-              id={`${uid}-name`}
-              autoComplete="name"
-              required
-              {...register('name')}
-              {...err('name')}
-              className={input}
-            />
-            {fieldError('name')}
-          </div>
-          <div>
-            <label htmlFor={`${uid}-line1`} className="font-semibold">
-              {t('line1')}
-            </label>
-            <input
-              id={`${uid}-line1`}
-              autoComplete="address-line1"
-              required
-              {...register('line1')}
-              {...err('line1')}
-              className={input}
-            />
-            {fieldError('line1')}
-          </div>
-          <div>
-            <label htmlFor={`${uid}-line2`} className="font-semibold">
-              {t('line2')}{' '}
-              <span className="font-normal text-muted-foreground">({t('optional')})</span>
-            </label>
-            <input
-              id={`${uid}-line2`}
-              autoComplete="address-line2"
-              {...register('line2')}
-              className={input}
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor={`${uid}-area`} className="font-semibold">
-                {t('area')}{' '}
-                <span className="font-normal text-muted-foreground">({t('optional')})</span>
+          {member && saved.length > 0 ? (
+            <div role="radiogroup" aria-label={t('savedAddresses')} className="grid gap-2">
+              {saved.map((a) => (
+                <label
+                  key={a.id}
+                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border-2 border-border bg-background p-3 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent"
+                >
+                  <input
+                    type="radio"
+                    name={`${uid}-saved`}
+                    checked={choice === a.id}
+                    onChange={() => pick(a)}
+                    className="mt-1 size-5 accent-[var(--color-accent)]"
+                  />
+                  <span className="grid min-w-0">
+                    <span className="font-semibold">
+                      {a.label || a.name}
+                      {a.isDefault ? (
+                        <span className="ms-2 rounded-md bg-accent px-2 py-0.5 text-sm text-accent-foreground">
+                          {t('defaultTag')}
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {a.line1}, {districtLabel(a.district, locale)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border-2 border-border bg-background p-3 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent">
+                <input
+                  type="radio"
+                  name={`${uid}-saved`}
+                  checked={choice === 'new'}
+                  onChange={chooseNew}
+                  className="mt-1 size-5 accent-[var(--color-accent)]"
+                />
+                <span className="font-semibold">{t('useNew')}</span>
               </label>
-              <input
-                id={`${uid}-area`}
-                autoComplete="address-level3"
-                {...register('area')}
-                className={input}
-              />
             </div>
-            <div>
-              <label htmlFor={`${uid}-district`} className="font-semibold">
-                {t('district')}
-              </label>
-              <select
-                id={`${uid}-district`}
-                autoComplete="address-level2"
-                required
-                {...register('district')}
-                {...err('district')}
-                className={input}
-              >
-                <option value="">{t('districtPlaceholder')}</option>
-                {DIVISIONS.map((division) => (
-                  <optgroup key={division.id} label={locale === 'bn' ? division.bn : division.name}>
-                    {division.districts.map((d) => (
-                      <option key={d.name} value={d.name}>
-                        {locale === 'bn' ? d.bn : d.name}
-                      </option>
+          ) : null}
+          {showFields ? (
+            <>
+              <div>
+                <label htmlFor={`${uid}-name`} className="font-semibold">
+                  {t('name')}
+                </label>
+                <input
+                  id={`${uid}-name`}
+                  autoComplete="name"
+                  required
+                  {...register('name')}
+                  {...err('name')}
+                  className={input}
+                />
+                {fieldError('name')}
+              </div>
+              <div>
+                <label htmlFor={`${uid}-line1`} className="font-semibold">
+                  {t('line1')}
+                </label>
+                <input
+                  id={`${uid}-line1`}
+                  autoComplete="address-line1"
+                  required
+                  {...register('line1')}
+                  {...err('line1')}
+                  className={input}
+                />
+                {fieldError('line1')}
+              </div>
+              <div>
+                <label htmlFor={`${uid}-line2`} className="font-semibold">
+                  {t('line2')}{' '}
+                  <span className="font-normal text-muted-foreground">({t('optional')})</span>
+                </label>
+                <input
+                  id={`${uid}-line2`}
+                  autoComplete="address-line2"
+                  {...register('line2')}
+                  className={input}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor={`${uid}-area`} className="font-semibold">
+                    {t('area')}{' '}
+                    <span className="font-normal text-muted-foreground">({t('optional')})</span>
+                  </label>
+                  <input
+                    id={`${uid}-area`}
+                    autoComplete="address-level3"
+                    {...register('area')}
+                    className={input}
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`${uid}-district`} className="font-semibold">
+                    {t('district')}
+                  </label>
+                  <select
+                    id={`${uid}-district`}
+                    autoComplete="address-level2"
+                    required
+                    {...register('district')}
+                    {...err('district')}
+                    className={input}
+                  >
+                    <option value="">{t('districtPlaceholder')}</option>
+                    {DIVISIONS.map((division) => (
+                      <optgroup
+                        key={division.id}
+                        label={locale === 'bn' ? division.bn : division.name}
+                      >
+                        {division.districts.map((d) => (
+                          <option key={d.name} value={d.name}>
+                            {locale === 'bn' ? d.bn : d.name}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
-                  </optgroup>
-                ))}
-              </select>
-              {fieldError('district')}
-            </div>
-          </div>
-          <div className="sm:w-1/2">
-            <label htmlFor={`${uid}-postal`} className="font-semibold">
-              {t('postalCode')}{' '}
-              <span className="font-normal text-muted-foreground">({t('optional')})</span>
-            </label>
-            <input
-              id={`${uid}-postal`}
-              inputMode="numeric"
-              autoComplete="postal-code"
-              {...register('postalCode')}
-              {...err('postalCode')}
-              className={input}
-            />
-            {fieldError('postalCode')}
-          </div>
+                  </select>
+                  {fieldError('district')}
+                </div>
+              </div>
+              <div className="sm:w-1/2">
+                <label htmlFor={`${uid}-postal`} className="font-semibold">
+                  {t('postalCode')}{' '}
+                  <span className="font-normal text-muted-foreground">({t('optional')})</span>
+                </label>
+                <input
+                  id={`${uid}-postal`}
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  {...register('postalCode')}
+                  {...err('postalCode')}
+                  className={input}
+                />
+                {fieldError('postalCode')}
+              </div>
+              {member && saved.length < 20 ? (
+                <label className="flex min-h-11 items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={saveIt}
+                    onChange={(e) => setSaveIt(e.target.checked)}
+                    className="mt-1 size-5 accent-[var(--color-accent)]"
+                  />
+                  <span>{t('saveAddress')}</span>
+                </label>
+              ) : null}
+            </>
+          ) : null}
         </fieldset>
 
         <fieldset className="grid gap-3" aria-busy={ratesQuery.isFetching}>
@@ -671,14 +840,6 @@ export function CheckoutForm({
       </aside>
     </form>
   )
-}
-
-function districtLabel(name: string, locale: Locale): string {
-  for (const d of DIVISIONS) {
-    const hit = d.districts.find((x) => x.name === name)
-    if (hit) return locale === 'bn' ? hit.bn : hit.name
-  }
-  return name
 }
 
 function Message({
