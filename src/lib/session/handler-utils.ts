@@ -1,8 +1,10 @@
 import 'server-only'
 import { NextResponse, type NextRequest } from 'next/server'
 import { publicEnv } from '@/lib/env/public'
+import type { HaatbaseError } from '@/lib/haatbase/errors'
 import { ACCESS_COOKIE, ENV_COOKIE, parseEnvCookie, REFRESH_COOKIE } from './constants'
 import type { CookieSpec } from './cookies'
+import { CUSTOMER_ACCESS_COOKIE, CUSTOMER_REFRESH_COOKIE } from './customer'
 import { isAllowedOrigin, ownOrigin, type OriginContext } from './origin'
 import type { SessionOutcome } from './with-session'
 
@@ -79,5 +81,26 @@ export function outcomeFailure(outcome: Exclude<SessionOutcome<unknown>, { kind:
     503,
     [],
     outcome.retryAfter ? { 'Retry-After': String(outcome.retryAfter) } : {},
+  )
+}
+
+export function readCustomerCookies(request: NextRequest) {
+  return {
+    accessToken: request.cookies.get(CUSTOMER_ACCESS_COOKIE)?.value || undefined,
+    refreshToken: request.cookies.get(CUSTOMER_REFRESH_COOKIE)?.value || undefined,
+  }
+}
+
+/** An API failure as the JSON answer every handler gives (never includes what the shopper typed). */
+export function apiFailure(error: HaatbaseError) {
+  const status = error.status === 0 ? 502 : error.status
+  return json(
+    errorBody(error.code, error.message, {
+      retryAfter: error.retryAfter,
+      ...(error.details !== undefined ? { details: error.details } : {}),
+    }),
+    status,
+    [],
+    error.retryAfter ? { 'Retry-After': String(error.retryAfter) } : {},
   )
 }
