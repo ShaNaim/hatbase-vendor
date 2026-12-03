@@ -21,7 +21,10 @@ export default async function MyOrderPage({ params, searchParams }: Props) {
   const sp = await searchParams
   return (
     <>
-      <Link href="/account/orders" className="font-semibold underline">
+      <Link
+        href="/account/orders"
+        className="inline-flex min-h-11 items-center font-semibold underline"
+      >
         {t('orderBack')}
       </Link>
       <OrderView id={id.slice(0, 80)} returned={sp.returned === '1'} pay={sp.pay === '1'} />

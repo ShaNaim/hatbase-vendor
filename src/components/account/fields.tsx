@@ -62,24 +62,26 @@ export function CheckField({
   )
 }
 
-/** An inline problem or notice; announced when it appears. */
+/** An inline problem or notice. Put it inside a `role="alert"` or `role="status"` region (or give it a role). */
 export function Notice({
   tone,
   children,
+  className,
   ...rest
 }: { tone: 'error' | 'ok'; children: ReactNode } & ComponentProps<'div'>) {
-  if (!children) return <div role={tone === 'error' ? 'alert' : 'status'} {...rest} />
   return (
     <div
-      role={tone === 'error' ? 'alert' : 'status'}
       {...rest}
       className={cn(
         'rounded-lg border-2 p-3 font-semibold',
         tone === 'error' ? 'border-destructive text-destructive' : 'border-accent',
-        rest.className,
+        className,
       )}
     >
       {children}
     </div>
   )
 }
+
+/** A text link that is still 44px tall (every target on a phone is). */
+export const textLink = 'inline-flex min-h-11 items-center font-semibold underline'

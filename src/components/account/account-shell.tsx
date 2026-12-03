@@ -107,7 +107,11 @@ export function AccountShell({ children, wishlist }: { children: ReactNode; wish
           </li>
         </ul>
         <div className="mt-2 empty:hidden">
-          {problem ? <Notice tone="error">{t('signOutError')}</Notice> : null}
+          {problem ? (
+            <Notice tone="error" role="alert">
+              {t('signOutError')}
+            </Notice>
+          ) : null}
         </div>
       </nav>
       <div className="min-w-0">{children}</div>

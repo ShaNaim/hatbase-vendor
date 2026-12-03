@@ -14,7 +14,7 @@ import type { Customer, ProfileInput } from '@/features/account/types'
 import { useAccount } from '@/features/account/use-account'
 import { Link } from '@/i18n/navigation'
 import { HaatbaseError } from '@/lib/haatbase/errors'
-import { CheckField, inputClass, Notice, TextField } from './fields'
+import { CheckField, inputClass, Notice, TextField, textLink } from './fields'
 
 const valuesOf = (c: Customer): ProfileValues => ({
   name: c.name,
@@ -73,13 +73,13 @@ export function ProfileView() {
             {t('unverifiedTitle')}
           </h2>
           <p className="mt-2">{t('unverifiedBody', { email: customer.email })}</p>
-          <Link href="/account/verify-email" className="mt-2 inline-block font-semibold underline">
+          <Link href="/account/verify-email" className={textLink}>
             {t('unverifiedLink')}
           </Link>
           <p className="mt-2 text-sm text-muted-foreground">{t('unverifiedResend')}</p>
         </section>
       ) : null}
-      <ProfileForm key={`${customer.id}-${customer.email}`} customer={customer} />
+      <ProfileForm key={customer.id} customer={customer} />
     </div>
   )
 }
@@ -98,7 +98,7 @@ function ProfileForm({ customer }: { customer: Customer }) {
     resolver: zodResolver(profileSchema),
     defaultValues: valuesOf(customer),
   })
-  const { register, handleSubmit, formState, control, setError } = form
+  const { register, handleSubmit, formState, control, setError, reset } = form
   const emailNow = useWatch({ control, name: 'email' }).trim().toLowerCase()
   const emailChanged = emailNow !== '' && emailNow !== (customer.email ?? '').toLowerCase()
   const hasPhone = Boolean(customer.phone)
@@ -129,6 +129,7 @@ function ProfileForm({ customer }: { customer: Customer }) {
     try {
       const updated = await account.accountApi.updateMe(body)
       queryClient.setQueryData(ME_KEY, updated)
+      reset(valuesOf(updated))
       // The header's hint shows a first name: keep it current.
       void account.session.refreshHint()
       setSaved(emailChanged ? t('emailChanged', { email: updated.email ?? v.email }) : t('saved'))
@@ -144,8 +145,16 @@ function ProfileForm({ customer }: { customer: Customer }) {
     <form onSubmit={(e) => void handleSubmit(onValid)(e)} noValidate className="grid gap-4">
       <h2 className="text-xl font-bold">{t('profileTitle')}</h2>
       <div ref={noteRef} tabIndex={-1} className="empty:hidden">
-        {problem ? <Notice tone="error">{problem}</Notice> : null}
-        {saved ? <Notice tone="ok">{saved}</Notice> : null}
+        {problem ? (
+          <Notice tone="error" role="alert">
+            {problem}
+          </Notice>
+        ) : null}
+        {saved ? (
+          <Notice tone="ok" role="status">
+            {saved}
+          </Notice>
+        ) : null}
       </div>
       <TextField
         id={`${uid}-name`}

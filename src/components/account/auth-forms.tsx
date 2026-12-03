@@ -24,7 +24,7 @@ import { Link, useRouter } from '@/i18n/navigation'
 import type { Locale } from '@/i18n/routing'
 import { HaatbaseError } from '@/lib/haatbase/errors'
 import { cn } from '@/lib/utils'
-import { CheckField, Notice, TextField } from './fields'
+import { CheckField, Notice, TextField, textLink } from './fields'
 
 function NoKey() {
   const t = useTranslations('Account')
@@ -106,7 +106,7 @@ export function LoginForm({ next }: { next?: string }) {
         {t('noAccount')}{' '}
         <Link
           href={next ? `/account/register?next=${encodeURIComponent(next)}` : '/account/register'}
-          className="font-semibold underline"
+          className={textLink}
         >
           {t('registerLink')}
         </Link>
@@ -174,7 +174,7 @@ function PasswordLogin({ next }: { next?: string | undefined }) {
       <Button type="submit" size="lg" disabled={formState.isSubmitting || done}>
         {formState.isSubmitting || done ? t('loggingIn') : t('loginSubmit')}
       </Button>
-      <Link href="/account/forgot" className="font-semibold underline">
+      <Link href="/account/forgot" className={textLink}>
         {t('forgotLink')}
       </Link>
     </form>
@@ -282,7 +282,9 @@ function CodeLogin({ next }: { next?: string | undefined }) {
   }
   return (
     <form onSubmit={(e) => void codeForm.handleSubmit(verify)(e)} noValidate className="grid gap-4">
-      <Notice tone="ok">{t('codeSent', { phone: sentTo })}</Notice>
+      <Notice tone="ok" role="status">
+        {t('codeSent', { phone: sentTo })}
+      </Notice>
       {problemBox}
       <TextField
         id={`${uid}-code`}
@@ -433,7 +435,7 @@ export function RegisterForm({ next }: { next?: string }) {
         {t('haveAccount')}{' '}
         <Link
           href={next ? `/account/login?next=${encodeURIComponent(next)}` : '/account/login'}
-          className="font-semibold underline"
+          className={textLink}
         >
           {t('loginSubmit')}
         </Link>
@@ -471,11 +473,13 @@ export function ForgotForm() {
   if (sent) {
     return (
       <div className="mt-6 grid max-w-md gap-4">
-        <Notice tone="ok">{t('forgotDone')}</Notice>
-        <Link href="/account/reset" className="font-semibold underline">
+        <Notice tone="ok" role="status">
+          {t('forgotDone')}
+        </Notice>
+        <Link href="/account/reset" className={textLink}>
           {t('resetTokenLabel')}
         </Link>
-        <Link href="/account/login" className="font-semibold underline">
+        <Link href="/account/login" className={textLink}>
           {t('backToLogin')}
         </Link>
       </div>
@@ -502,7 +506,7 @@ export function ForgotForm() {
       <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting ? t('forgotSending') : t('forgotSubmit')}
       </Button>
-      <Link href="/account/login" className="font-semibold underline">
+      <Link href="/account/login" className={textLink}>
         {t('backToLogin')}
       </Link>
     </form>
@@ -541,7 +545,9 @@ export function ResetForm({ token }: { token?: string }) {
   if (done) {
     return (
       <div className="mt-6 grid max-w-md gap-4">
-        <Notice tone="ok">{t('resetDone')}</Notice>
+        <Notice tone="ok" role="status">
+          {t('resetDone')}
+        </Notice>
         <Link href="/account/login" className={`${buttonVariants({ size: 'lg' })} no-underline`}>
           {t('loginSubmit')}
         </Link>
@@ -583,7 +589,7 @@ export function ResetForm({ token }: { token?: string }) {
       <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
         {form.formState.isSubmitting ? t('resetting') : t('resetSubmit')}
       </Button>
-      <Link href="/account/forgot" className="font-semibold underline">
+      <Link href="/account/forgot" className={textLink}>
         {t('forgotLink')}
       </Link>
     </form>
@@ -628,7 +634,9 @@ export function VerifyEmailForm({ token }: { token?: string }) {
   if (state === 'done') {
     return (
       <div className="mt-6 grid max-w-md gap-4">
-        <Notice tone="ok">{t('verifyDone')}</Notice>
+        <Notice tone="ok" role="status">
+          {t('verifyDone')}
+        </Notice>
         <Link href="/account" className={`${buttonVariants({ size: 'lg' })} no-underline`}>
           {t('verifyDoneLink')}
         </Link>
