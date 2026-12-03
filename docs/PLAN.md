@@ -63,7 +63,7 @@ Files marked server only import `server-only`, so using one in the browser fails
 | Order confirmation, COD code                      | `orders/:id`, `confirm`, `confirm/resend`, `payments`     | Dynamic                                | 4     |
 | Track order                                       | `orders/track`                                            | Dynamic                                | 4     |
 | Recover cart                                      | `cart/recover`                                            | Dynamic                                | 4     |
-| Login, register, OTP, reset, verify email         | `auth/*`                                                  | Dynamic                                | 5     |
+| Login, register, OTP, reset, verify email         | `auth/*` (see section 4 for which go direct)              | Dynamic                                | 5     |
 | Account, addresses, orders, invoice PDF, wishlist | `me/*`, `orders/:id/invoice.pdf`                          | Dynamic                                | 5     |
 
 `store/info.features` decides whether wishlist and other plan features are shown. Maintenance mode and read-only stores get their own screens.
@@ -87,21 +87,25 @@ Invite acceptance and staff password reset use the API's hosted `/portal` pages;
 
 ## 4. Keys and sessions
 
-| Who                     | Credential                      | Kept in                           | Path to the API                 |
-| ----------------------- | ------------------------------- | --------------------------------- | ------------------------------- |
-| Anyone browsing         | Publishable key                 | Public env var                    | Server-rendered pages, cached   |
-| Guest cart and checkout | Publishable key + cart token    | Cart token in browser storage     | **Browser directly to the API** |
-| Guest's order           | Order token                     | localStorage per order id, 7 days | **Browser directly to the API** |
-| Logged-in shopper       | Customer access + refresh token | httpOnly cookies                  | Our handlers                    |
-| Staff                   | Staff access + refresh token    | httpOnly cookies, path-limited    | Our handlers                    |
-| Scripts                 | Secret **test** key             | `.env.local`, server only         | Scripts                         |
+| Who                      | Credential                      | Kept in                           | Path to the API                                 |
+| ------------------------ | ------------------------------- | --------------------------------- | ----------------------------------------------- |
+| Anyone browsing          | Publishable key                 | Public env var                    | Server-rendered pages, cached                   |
+| Guest cart and checkout  | Publishable key + cart token    | Cart token in browser storage     | **Browser directly to the API**                 |
+| Guest's order            | Order token                     | localStorage per order id, 7 days | **Browser directly to the API**                 |
+| Logged-in shopper        | Customer access + refresh token | httpOnly cookies, `Path=/`        | Our handlers (`/api/account/*`, `/api/store/*`) |
+| Logged-in shopper (hint) | None: a first name only         | Readable cookie `hb_c_hint`       | Scripts only; the server ignores it             |
+| Staff                    | Staff access + refresh token    | httpOnly cookies, path-limited    | Our handlers                                    |
+| Scripts                  | Secret **test** key             | `.env.local`, server only         | Scripts                                         |
 
 - **Order token, changed in Phase 4:** this row said httpOnly cookie because the API refused `X-Order-Token` in CORS (feedback 1). That is fixed in the API, so guests now go direct: the token is kept in localStorage per order id for 7 days and never put in a URL, log or cookie.
 - **Why guests go direct:** the API limits requests by caller IP. If every shopper went through our server they would share one limit, for example 30 new carts per 10 minutes for the whole shop. Logged-in shoppers have to go through our server to keep their tokens out of JavaScript (feedback 2).
 - **The secret key is not used at runtime.** The staff panel acts as the signed-in person, so the API's permissions and audit log are accurate.
 - **Handlers** forward a fixed list of method + path pairs, never an arbitrary URL. Cookies are `httpOnly`, `SameSite=Lax` and `Secure` in production. Every write also checks the `Origin` header.
 - **Refresh** happens only in route handlers, once at a time per session. The API revokes the whole session when a refresh token is used twice (feedback 3).
-- **Guest to customer:** login and register send the guest cart token so the API merges the carts, then we drop the guest token.
+- **Guest to customer:** login, register and OTP verification send the guest cart token (from the browser, in the body of our handler, which sets `X-Cart-Token`) so the API merges the carts, then we drop the guest token. If the sign-in fails the token is kept.
+- **Shopper session (Phase 5):** cookies `hb_c_at` and `hb_c_rt` are httpOnly, `SameSite=Lax`, `Secure` in production and `Path=/` (the pages and both handler folders need them; the staff cookies keep `Path=/admin` and other names). The staff and the shopper session share one token runner, one single-flight refresh (10 s result cache), one Origin check and one safe-`next` check; only the cookie set and the refresh call differ. The readable hint cookie `hb_c_hint` lets cached catalogue pages stay static: the header's account link is always there and adds the first name once the browser has the hint.
+- **Shopper handlers:** `/api/account/login|register|otp/verify|logout|me`, and `/api/store/*`, a proxy with a fixed table of method + path pairs (ids must be UUIDs, only listed query parameters pass, raw paths with encoded slashes or dot segments are refused). `otp/request`, `password/forgot`, `password/reset` and `email/verify` return no tokens, so they go **direct from the browser** to keep the per-IP limits per shopper. A signed-in shopper's cart, checkout and order calls go through the proxy, because the token is httpOnly (this concentrates their limits on our server's IP: API_FEEDBACK 2).
+- **Signed-in checkout:** the API gives a customer one live cart behind the JWT (`token: null`), so the cart controller keeps no token and calls the proxy. The idempotency attempt is tied to `member:<cart id>`; attempts and the checkout draft are cleared on every sign-in or sign-out. No order token is kept for a signed-in shopper's order: the session opens it (`/account/orders/[id]` and `/order/[id]`). A guest order link opened while signed in still uses its stored token.
 - **Checkout:** one `Idempotency-Key` per attempt, kept until a definite answer arrives, so a double tap or a lost connection cannot place two orders.
 - **Webhooks** (`/api/webhooks/haatbase`): verify the HMAC over the raw body in constant time, reject anything older than 300 s, ignore repeated event ids, then revalidate tags `product:<slug>`, `category:<slug>` and `catalog`. Because revalidation is harmless to repeat, an in-memory record of event ids is enough.
 - **HTML** from the API is already sanitised; we sanitise it again before rendering.
@@ -130,9 +134,12 @@ As in the spec, 1 to 8, stopping after each. Commit subjects are at most 60 char
 
 ## 8. Decisions (approved)
 
-| Question                            | Decision                                                                                                       |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Keep "Mati & Moni"?                 | Yes.                                                                                                           |
-| Deploy publicly?                    | Not yet. Build the Dockerfile in Phase 8 and decide then; it needs a deployed API first.                       |
-| Real or generated photos?           | Generated: simple original illustrations made by a script, so there is nothing to license.                     |
-| Fix API problems as they are found? | Log all of them. Fix 1 in the API before Phase 4 (one line plus a test), and decide on the rest at each phase. |
+| Question                                 | Decision                                                                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Keep "Mati & Moni"?                      | Yes.                                                                                                                                                               |
+| Deploy publicly?                         | Not yet. Build the Dockerfile in Phase 8 and decide then; it needs a deployed API first.                                                                           |
+| Real or generated photos?                | Generated: simple original illustrations made by a script, so there is nothing to license.                                                                         |
+| Fix API problems as they are found?      | Log all of them. Fix 1 in the API before Phase 4 (one line plus a test), and decide on the rest at each phase.                                                     |
+| Shopper tokens in the browser? (Phase 5) | Never readable by scripts. A signed-in shopper's cart and checkout therefore go through our server, which the table above did not say for the cart before Phase 5. |
+| Wishlist in Phase 5?                     | Yes, shown only when `store/info.features["wishlist.enabled"]` is true (the rehearsal store has it).                                                               |
+| Resend the verification email? (Phase 5) | Not possible: the API has no endpoint (API_FEEDBACK 41). The profile says so and offers a corrected address, which does send a new email.                          |

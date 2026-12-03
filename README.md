@@ -4,7 +4,7 @@ A storefront and store admin for a fictional Bangladeshi brand (handmade clay, j
 
 See `docs/PLAN.md` for the plan and `API_FEEDBACK.md` for problems found in the API.
 
-**Status: Phase 4 (cart and checkout).** Add to cart, the cart with coupons, one-page checkout (cash on delivery with a WhatsApp code, or online payment), the order page, order tracking and cart recovery are built, in English and Bengali. Phase 3 (storefront browsing) is below. The shop is browsable in English and Bengali: home, shop, category, collection, product, search, store pages, policies, contact, with SEO (metadata, canonical and hreflang, JSON-LD, sitemap, robots). There are no accounts yet (Phase 5), and nothing in the admin beyond the start page and Developers.
+**Status: Phase 5 (customer accounts).** Sign in, register, a code on WhatsApp, password reset, email verification, profile, saved addresses, my orders and a wishlist are built, in English and Bengali; a signed-in shopper's cart and checkout go through this site's server so their tokens stay in httpOnly cookies. Phase 4 (cart and checkout): add to cart, the cart with coupons, one-page checkout (cash on delivery with a WhatsApp code, or online payment), the order page, order tracking and cart recovery are built, in English and Bengali. Phase 3 (storefront browsing) is below. The shop is browsable in English and Bengali: home, shop, category, collection, product, search, store pages, policies, contact, with SEO (metadata, canonical and hreflang, JSON-LD, sitemap, robots). Nothing in the admin beyond the start page and Developers.
 
 ## Run it
 
@@ -157,7 +157,7 @@ All optional, so `pnpm build` works with no `.env.local`. Empty counts as unset.
 - `src/lib/env/`: zod env validation, split into public and server.
 - `src/features/catalog/`: the data layer (cached API calls, error mapping) and the pure helpers (filters, variants, prices, sanitiser, JSON-LD, SEO, sitemap). `e2e/`: Playwright.
 - `src/app/[locale]/`: the storefront, English (`/en`) and Bengali (`/bn`). `src/app/admin/`: the staff panel, English only and not indexed. Its handlers live under `/admin/api/*` so the session cookies can be `Path=/admin`.
-- `src/lib/session/`: server-only staff session: cookies, `next` and Origin checks, the handler allow-list, single-flight token refresh.
+- `src/lib/session/`: server-only sessions for staff **and** shoppers: cookies, `next` and Origin checks, the token runner (`withSessionToken`, with a kit per kind of session), the staff and shopper allow-lists, single-flight token refresh. The shopper's handlers live under `src/app/api/account/*` and `src/app/api/store/*`; `src/features/account/` has the browser side (hint cookie, auth store, account api, schemas).
 - `scripts/`: `request-access.ts`, `seed-catalog.ts` (data in `scripts/catalog/`), `test-recipient.ts`, `make-images.ts`.
 - `messages/`: translations. A test checks both files have the same keys and placeholders.
 
@@ -183,3 +183,31 @@ How it works:
 ### e2e for checkout
 
 `pnpm e2e` needs the API **and worker**. It adds to cart, changes quantities, uses `WELCOME10`, checks out to Dhaka with cash on delivery, pays on the test gateway, tracks an order, cuts the connection during checkout and checks there is one order, and checks 360 px layouts. The cash-on-delivery **code** step needs a verified test recipient: run `pnpm test-recipient add --whatsapp +8801700000001`, read the code in Mailpit (to `8801700000001@whatsapp.devsink.local`), `pnpm test-recipient verify ...`, then run `E2E_TEST_PHONE=+8801700000001 pnpm e2e`. Without `E2E_TEST_PHONE` that one step is skipped with a message. No secret key is needed in `.env.local`; pass it as a process variable to `pnpm test-recipient` only. The API allows 30 new carts and 60 checkouts per IP per 10 minutes, and e2e leaves orders in the test environment.
+
+## Accounts (Phase 5)
+
+| Path (under `/en` or `/bn`) | What it does                                                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/account/login`            | Email or phone plus password, or a "code on WhatsApp" tab. A safe `next` brings the shopper back. Signed-in shoppers are sent on.              |
+| `/account/register`         | Name, email and/or phone, password (10 or more characters), marketing and WhatsApp consent. The guest cart moves into the account.             |
+| `/account/forgot`           | Asks for a reset email (always the same answer).                                                                                               |
+| `/account/reset`            | Takes the token from `?token=` or from a pasted code, and a new password.                                                                      |
+| `/account/verify-email`     | Same: a link verifies at once, otherwise a pasted code.                                                                                        |
+| `/account`                  | Profile (name, email with the current password, language, consents) and an "unverified email" notice. The phone cannot be changed (API limit). |
+| `/account/addresses`        | Add, edit, delete, make default. Up to 20.                                                                                                     |
+| `/account/orders`           | My orders, newest first, "Show more" follows the API cursor. `/account/orders/[id]` is the order page of Phase 4, opened with the session.     |
+| `/account/wishlist`         | Only when `store/info.features["wishlist.enabled"]`. A heart on every product card and page; signed-out shoppers go to sign-in and come back.  |
+
+How it works:
+
+- **Tokens:** the access and refresh tokens are in httpOnly, `SameSite=Lax` cookies (`Secure` in production) named `hb_c_at` and `hb_c_rt`, `Path=/`. Never in localStorage, a URL, a log or a readable cookie. A third cookie, `hb_c_hint`, is readable by scripts and holds only a first name: it tells the browser "someone is signed in" so the catalogue pages stay cacheable and static. The server never trusts it.
+- **Handlers:** `/api/account/login|register|otp/verify` forward the guest cart token as `X-Cart-Token`, set the cookies and return the customer, never a token. `/api/account/logout` revokes the session and clears the cookies; `/api/account/me` says who is signed in. `/api/store/*` is a proxy for a **fixed list** of method + path pairs (`src/lib/session/customer-allowlist.ts`): me, addresses, wishlist, my orders, the cart calls, shipping rates, checkout, and an order's read, confirm, resend, payments and invoice PDF (streamed). It passes `Idempotency-Key` on and `Idempotent-Replayed` and `Content-Disposition` back, checks `Origin` on every write, and answers 401 `SESSION_EXPIRED` (clearing the cookies) when the session cannot be renewed. Token refresh is single-flight, like the staff one.
+- **Direct from the browser** (they return no tokens, and the API limits by IP): `otp/request`, `password/forgot`, `password/reset`, `email/verify`.
+- **Cart and checkout:** a guest talks to the API directly as before. A signed-in shopper has one live cart behind the cookie, so the same controller talks to the proxy and has no cart token. On sign-in the guest token goes up once, then is dropped from localStorage; on sign-out or an expired session the page falls back to a fresh guest cart; other tabs follow through a `BroadcastChannel`.
+- **Checkout signed in:** contact comes from the account, the default saved address is chosen (or a new one, with "save this address"), and no order token is kept (the session opens the order). The idempotency attempt is tied to `member:<cart id>`; attempts are cleared whenever the shopper signs in or out, so one account's key is never replayed under another.
+- **Reset and verify links:** the API turns `returnUrl` into a link only when the publishable key has `allowedOrigins` matching it (API_FEEDBACK 42). The rehearsal key has none, so those emails carry `Your code: ...` and the pages accept the pasted code. We always send a `returnUrl`.
+- **Test mode:** customer emails and WhatsApp codes reach only verified test recipients (API_FEEDBACK 40), so a new local account gets no verification email and no code.
+
+### e2e for accounts
+
+`pnpm e2e` registers with a guest cart (the item survives the merge), checks that no token is visible to scripts, adds, edits and defaults addresses, checks out signed in with cash on delivery, finds the order in My orders and downloads its invoice, toggles the wishlist, signs out and in again, and checks the proxy, expiry and 360 px layouts. The OTP, forgot-password and verify-email tests are skipped unless a verified test recipient is given: `E2E_TEST_PHONE=+8801...` for the code, `E2E_TEST_EMAIL=you@example.com` for reset and verify (Mailpit shows the mail). The API allows 20 registrations and 10 logins per IP per hour/minute, so the suite registers three accounts and does not log in more than it must; do not run it in a loop. If you get `429`, wait for `retryAfterSeconds`.
