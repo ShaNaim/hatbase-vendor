@@ -1,7 +1,10 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 
 /** Fails early, in plain words, when the real API or the key is not there. */
 export default async function globalSetup() {
+  // The teardown cancels the orders placed from now on that are still open (see global-teardown.ts).
+  mkdirSync('e2e/.auth', { recursive: true })
+  writeFileSync('e2e/.auth/run-start.json', JSON.stringify({ startedAt: new Date().toISOString() }))
   if (existsSync('.env.local')) process.loadEnvFile('.env.local')
   const key = process.env.NEXT_PUBLIC_HAATBASE_PUBLISHABLE_KEY
   const api = (process.env.NEXT_PUBLIC_HAATBASE_API_URL || 'http://localhost:4000').replace(
