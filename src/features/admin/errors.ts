@@ -17,6 +17,8 @@ const LIMIT_NAMES: Record<string, string> = {
   'coupons.max': 'coupons',
   'orders.per_month.max': 'orders this month',
   'staff_accounts.max': 'staff accounts',
+  'custom_pages.max': 'custom pages',
+  'roles.custom.max': 'custom roles',
 }
 
 const FEATURE_NAMES: Record<string, string> = {
@@ -25,6 +27,10 @@ const FEATURE_NAMES: Record<string, string> = {
   'multi_language.enabled': 'translations',
   'coupons.enabled': 'coupons',
   'analytics.level': 'these reports',
+  'roles.custom.enabled': 'custom roles',
+  'email.custom_templates.enabled': 'custom email templates',
+  'whatsapp.own_number.enabled': 'your own WhatsApp number',
+  'remove_platform_branding.enabled': 'removing platform branding',
 }
 
 function limitKey(error: HaatbaseError): string | undefined {

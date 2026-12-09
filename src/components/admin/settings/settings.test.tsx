@@ -3,8 +3,11 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockStaffApi, renderAdmin } from '@/test/admin-utils'
-import { settingsMe, storeSettings } from '@/test/settings-fixtures'
+import { router } from '@/test/nav-mock'
+import { PAGE_ID, pageRow, settingsMe, storeSettings } from '@/test/settings-fixtures'
 import { BrandingView } from './branding-settings'
+import { PageCreate, PagesList } from './pages-settings'
+import { PoliciesView } from './policies-settings'
 import { SettingsFrame } from './settings-frame'
 import { StoreSettingsView } from './store-settings'
 
@@ -176,5 +179,97 @@ describe('BrandingView', () => {
     renderAdmin(<BrandingView />)
     await waitFor(() => expect(screen.getAllByText(/cannot change the pictures/)).toHaveLength(4))
     expect(screen.queryByRole('button', { name: /Add logo/ })).toBeNull()
+  })
+})
+
+describe('PoliciesView', () => {
+  it('saves the four policies and Bengali translations together', async () => {
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      'GET /admin/api/store': () => ({ body: { data: storeSettings() } }),
+      'PATCH /admin/api/store': () => ({ body: { data: storeSettings() } }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<PoliciesView />)
+    const privacy = await screen.findByLabelText('Privacy (English)')
+    await user.type(privacy, '<p>Hi</p>')
+    await user.click(screen.getByRole('button', { name: 'Save policies' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    const body = calls.find((c) => c.method === 'PATCH')?.body as {
+      policies: Record<string, unknown>
+    }
+    expect(body.policies).toEqual({
+      returns: '<p>Returns</p>',
+      shipping: null,
+      privacy: '<p>Hi</p>',
+      terms: null,
+    })
+    expect(await screen.findByText('Policies saved.')).toBeInTheDocument()
+  })
+})
+
+describe('Pages', () => {
+  const list = { body: { data: [pageRow()], pageInfo: { nextCursor: null, hasMore: false } } }
+
+  it('lists pages and deletes one after asking', async () => {
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      'GET /admin/api/pages': () => list,
+      [`DELETE /admin/api/pages/${PAGE_ID}`]: () => ({ status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<PagesList />)
+    const row = await screen.findByTestId('page-row')
+    expect(within(row).getByText('Published')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete Our story' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete page' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+  })
+
+  it('says a plan without custom pages has none, and calls nothing', async () => {
+    const calls = mockStaffApi(
+      { ...settingsMe(), 'GET /admin/api/pages': () => list },
+      { 'custom_pages.max': 0 },
+    )
+    renderAdmin(<PagesList />)
+    expect(await screen.findByText(/Custom pages are not part of your plan/)).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/admin/api/pages')).toBe(false)
+  })
+
+  it('creates a page: suggests the address from the title and shows a taken address', async () => {
+    let n = 0
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      'POST /admin/api/pages': () =>
+        n++ === 0
+          ? { status: 409, body: { error: { code: 'PAGE_SLUG_TAKEN', message: 'taken' } } }
+          : { status: 201, body: { data: pageRow() } },
+    })
+    const user = userEvent.setup()
+    renderAdmin(<PageCreate />)
+    await user.type(await screen.findByLabelText(/^Title \*/), 'Our Story')
+    expect(screen.getByLabelText(/^Address/)).toHaveValue('our-story')
+    await user.click(screen.getByRole('button', { name: 'Create page' }))
+    expect(await screen.findByText('Another page already uses this address.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create page' }))
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/admin/settings/pages'))
+    expect(calls.filter((c) => c.method === 'POST')[1]?.body).toMatchObject({
+      slug: 'our-story',
+      title: 'Our Story',
+      status: 'draft',
+    })
+  })
+
+  it('blocks an empty title before calling the API, focusing it', async () => {
+    const calls = mockStaffApi(settingsMe())
+    const user = userEvent.setup()
+    renderAdmin(<PageCreate />)
+    await user.click(await screen.findByRole('button', { name: 'Create page' }))
+    expect(await screen.findByText('Enter a title.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText(/^Title \*/)).toHaveFocus())
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
   })
 })
