@@ -2,14 +2,7 @@ import { render } from '@testing-library/react'
 import { vi } from 'vitest'
 import { AdminProviders } from '@/features/admin/hooks'
 
-export const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }
-
-/** `vi.mock('next/navigation', …)` factory for the admin components. */
-export const navigationMock = () => ({
-  useRouter: () => router,
-  usePathname: () => '/admin/products',
-  useSearchParams: () => new URLSearchParams(),
-})
+export { navigationMock, router } from './nav-mock'
 
 export const me = {
   staff: { id: 's', email: 'o@x.example', name: 'Owner', status: 'active', lastLoginAt: null },
@@ -32,17 +25,20 @@ export const me = {
 }
 
 export const entitlements = (flags: Record<string, unknown> = {}) =>
-  Object.entries({ 'multi_language.enabled': true, 'bulk_import.enabled': true, ...flags }).map(
-    ([key, value]) => ({
-      key,
-      name: key,
-      category: 'x',
-      type: 'feature',
-      unit: null,
-      value,
-      source: 'plan',
-    }),
-  )
+  Object.entries({
+    'multi_language.enabled': true,
+    'bulk_import.enabled': true,
+    'coupons.enabled': true,
+    ...flags,
+  }).map(([key, value]) => ({
+    key,
+    name: key,
+    category: 'x',
+    type: 'feature',
+    unit: null,
+    value,
+    source: 'plan',
+  }))
 
 export type Call = { method: string; path: string; body: unknown }
 
