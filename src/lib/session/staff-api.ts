@@ -99,5 +99,6 @@ export function revealKeyRoute(id: string): StaffRoute {
     body: false,
     stream: false,
     idempotent: false,
+    revalidates: [],
   }
 }

@@ -129,7 +129,7 @@ export function searchStore(q: string, limit = 6): Promise<Result<SearchResults>
 }
 
 export const getPage = cache((slug: string): Promise<Result<StorePage>> =>
-  request({ tags: [tags.page(slug)] }, (c) =>
+  request({ tags: [tags.pages, tags.page(slug)] }, (c) =>
     c.GET('/v1/store/pages/{slug}', { params: { path: { slug } } }),
   ),
 )

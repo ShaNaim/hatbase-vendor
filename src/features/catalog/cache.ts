@@ -5,13 +5,15 @@ export const REVALIDATE_SECONDS = 60
 /** Give up on the API after this long, so a hung API becomes the error screen. */
 export const REQUEST_TIMEOUT_MS = 8000
 
-/** The tags Phase 7's webhook handler will revalidate. */
+/** The tags the webhook handler and the staff handler (`revalidation.ts`) expire. */
 export const tags = {
   store: 'store',
   catalog: 'catalog',
   product: (slug: string) => `product:${slug}`,
   category: (slug: string) => `category:${slug}`,
   collection: (slug: string) => `collection:${slug}`,
+  /** Every custom page, so a write need not know a page's old slug. */
+  pages: 'pages',
   page: (slug: string) => `page:${slug}`,
 } as const
 

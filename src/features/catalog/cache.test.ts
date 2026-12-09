@@ -27,3 +27,11 @@ describe('cachedFetch', () => {
     expect(init.next).toBeUndefined()
   })
 })
+
+describe('revalidation tags', () => {
+  it('names a tag the storefront fetches use, for every area a staff write refreshes', async () => {
+    const { REVALIDATION } = await import('@/lib/session/revalidation')
+    expect(REVALIDATION.store).toEqual([tags.store])
+    expect(REVALIDATION.pages).toEqual([tags.pages])
+  })
+})

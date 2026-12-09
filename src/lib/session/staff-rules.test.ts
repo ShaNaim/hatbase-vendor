@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readTextLimited } from './body-limit'
 import { hasPathTrick } from './route-guards'
-import { matchStaffRoute, STAFF_RULES } from './staff-rules'
+import { matchStaffRoute, PARAMS, STAFF_RULES } from './staff-rules'
 
 const id = '3f1f6f0e-4d2a-4a6b-9a53-0c1d2e3f4a5b'
 const id2 = '9a1f6f0e-4d2a-4a6b-9a53-0c1d2e3f4a5c'
@@ -51,10 +51,103 @@ describe('matchStaffRoute', () => {
     for (const [m, p] of calls) expect(route(m, p), `${m} ${p.join('/')}`).not.toBeNull()
   })
 
-  it('lets the manual order read shipping zones but never change them', () => {
-    expect(route('POST', ['shipping-zones'])).toBeNull()
-    expect(route('PATCH', ['shipping-zones', id])).toBeNull()
-    expect(route('DELETE', ['shipping-zones', id])).toBeNull()
+  it('covers the settings calls, and only with the methods the API documents', () => {
+    const allowed: [string, string[]][] = [
+      ['GET', ['store']],
+      ['PATCH', ['store']],
+      ['GET', ['pages']],
+      ['POST', ['pages']],
+      ['GET', ['pages', id]],
+      ['PATCH', ['pages', id]],
+      ['DELETE', ['pages', id]],
+      ['PATCH', ['media', id]],
+      ['POST', ['shipping-zones']],
+      ['PATCH', ['shipping-zones', id]],
+      ['DELETE', ['shipping-zones', id]],
+      ['POST', ['shipping-zones', id, 'rates']],
+      ['PATCH', ['shipping-rates', id]],
+      ['DELETE', ['shipping-rates', id]],
+      ['GET', ['payments', 'gateways']],
+      ['PUT', ['payments', 'gateways', 'sslcommerz']],
+      ['DELETE', ['payments', 'gateways', 'sslcommerz']],
+      ['GET', ['notifications', 'settings']],
+      ['PUT', ['notifications', 'settings']],
+      ['GET', ['notifications', 'test-recipients']],
+      ['POST', ['notifications', 'test-recipients']],
+      ['POST', ['notifications', 'test-recipients', id, 'verify']],
+      ['DELETE', ['notifications', 'test-recipients', id]],
+      ['GET', ['email', 'settings']],
+      ['PUT', ['email', 'settings']],
+      ['GET', ['email', 'templates']],
+      ['POST', ['email', 'templates', 'preview']],
+      ['PUT', ['email', 'templates', 'order.confirmed', 'bn']],
+      ['DELETE', ['email', 'templates', 'staff.order_placed', 'en']],
+      ['GET', ['whatsapp', 'account']],
+      ['GET', ['whatsapp', 'templates']],
+      ['POST', ['whatsapp', 'templates', 'sync']],
+      ['GET', ['staff']],
+      ['POST', ['staff', 'invites']],
+      ['PATCH', ['staff', id]],
+      ['DELETE', ['staff', id]],
+      ['POST', ['staff', id, 'resend-invite']],
+      ['GET', ['roles']],
+      ['POST', ['roles']],
+      ['PATCH', ['roles', id]],
+      ['DELETE', ['roles', id]],
+    ]
+    for (const [m, p] of allowed) expect(route(m, p), `${m} ${p.join('/')}`).not.toBeNull()
+    const refused: [string, string[]][] = [
+      // No single-zone or single-page read, no whatsapp credentials, no other gateway
+      ['GET', ['shipping-zones', id]],
+      ['PUT', ['whatsapp', 'account']],
+      ['DELETE', ['whatsapp', 'account']],
+      ['PUT', ['payments', 'gateways', 'stripe']],
+      ['GET', ['payments', 'gateways', 'sslcommerz']],
+      ['PUT', ['store']],
+      ['DELETE', ['store']],
+      ['PUT', ['staff', id]],
+      ['POST', ['staff']],
+      ['GET', ['staff', 'invites']],
+      ['PUT', ['roles', id]],
+      ['GET', ['roles', id]],
+    ]
+    for (const [m, p] of refused) expect(route(m, p), `${m} ${p.join('/')}`).toBeNull()
+  })
+
+  it('takes an event key and a locale only in their own shape', () => {
+    const base = ['email', 'templates']
+    for (const bad of [
+      'Order',
+      'order..x',
+      '.x',
+      'x.',
+      'order-confirmed',
+      '1order',
+      'a b',
+      'ORDER.X',
+    ])
+      expect(route('PUT', [...base, bad, 'en']), bad).toBeNull()
+    for (const bad of ['fr', 'EN', 'en-US', 'e', ''])
+      expect(route('PUT', [...base, 'order.confirmed', bad]), bad).toBeNull()
+    expect(route('PUT', [...base, 'order.confirmed', 'en'])?.upstream).toBe(
+      '/v1/admin/email/templates/order.confirmed/en',
+    )
+    // The literal `preview` route is not an event key with a missing locale.
+    expect(route('PUT', [...base, 'preview'])).toBeNull()
+  })
+
+  it('says which storefront cache areas a write refreshes, and only for those writes', () => {
+    expect(route('PATCH', ['store'])?.revalidates).toEqual(['store'])
+    expect(route('POST', ['pages'])?.revalidates).toEqual(['store', 'pages'])
+    expect(route('PATCH', ['pages', id])?.revalidates).toEqual(['store', 'pages'])
+    expect(route('DELETE', ['pages', id])?.revalidates).toEqual(['store', 'pages'])
+    expect(route('PATCH', ['media', id])?.revalidates).toEqual(['store'])
+    expect(route('GET', ['store'])?.revalidates).toEqual([])
+    expect(route('GET', ['pages'])?.revalidates).toEqual([])
+    expect(route('PATCH', ['products', id])?.revalidates).toEqual([])
+    expect(route('POST', ['roles'])?.revalidates).toEqual([])
+    // Only a rule that changes the storefront may name an area, and never a read.
+    for (const r of STAFF_RULES) if (r.method === 'GET') expect(r.revalidates).toBeUndefined()
   })
 
   it('marks streams, bodies and idempotency per rule', () => {
@@ -80,7 +173,7 @@ describe('matchStaffRoute', () => {
   })
 
   it('refuses unknown paths, extra or missing segments', () => {
-    expect(route('GET', ['staff'])).toBeNull()
+    expect(route('GET', ['webhooks'])).toBeNull()
     expect(route('GET', ['billing', 'invoices'])).toBeNull()
     expect(route('GET', ['products', id, 'secret'])).toBeNull()
     expect(route('GET', [])).toBeNull()
@@ -160,7 +253,7 @@ describe('matchStaffRoute', () => {
   it('uses only short literal parts and at most five segments', () => {
     for (const r of STAFF_RULES) {
       expect(r.parts.length).toBeLessThanOrEqual(5)
-      for (const p of r.parts) expect(p === ':id' || /^[a-z.-]+$/.test(p)).toBe(true)
+      for (const p of r.parts) expect(p in PARAMS || /^[a-z.-]+$/.test(p)).toBe(true)
     }
   })
 })

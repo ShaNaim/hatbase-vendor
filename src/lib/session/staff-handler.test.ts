@@ -2,6 +2,9 @@ import { NextRequest } from 'next/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { handleStaffRequest, MAX_STAFF_BODY } from './staff-handler'
 
+const revalidateTag = vi.hoisted(() => vi.fn())
+vi.mock('next/cache', () => ({ revalidateTag }))
+
 const ORIGIN = 'http://localhost:3000'
 const id = '3f1f6f0e-4d2a-4a6b-9a53-0c1d2e3f4a5b'
 
@@ -45,7 +48,10 @@ const jsonRes = (body: unknown, status = 200, headers: Record<string, string> = 
     headers: { 'content-type': 'application/json', ...headers },
   })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  revalidateTag.mockReset()
+})
 
 describe('handleStaffRequest', () => {
   it('forwards a GET with the token, env header and only allowed query keys', async () => {
@@ -66,8 +72,8 @@ describe('handleStaffRequest', () => {
   it('answers 404 without calling the API for unknown paths, tricks and wrong methods', async () => {
     const calls = mockApi(() => jsonRes({}))
     const cases: [string, string, string[]][] = [
-      ['GET', '/admin/api/staff', ['staff']],
-      ['GET', '/admin/api/products/%2e%2e/staff', ['products', '..', 'staff']],
+      ['GET', '/admin/api/webhooks', ['webhooks']],
+      ['GET', '/admin/api/products/%2e%2e/webhooks', ['products', '..', 'webhooks']],
       ['GET', '/admin/api/products%2Fx', ['products/x']],
       ['GET', `/admin/api/products//${id}`, ['products', id]],
       ['PUT', `/admin/api/products/${id}`, ['products', id]],
@@ -263,5 +269,62 @@ describe('handleStaffRequest', () => {
     const res = await handleStaffRequest(req('/admin/api/products'), ['products'])
     expect(res.status).toBe(502)
     expect((await res.json()).error.code).toBe('NETWORK_ERROR')
+  })
+  describe('storefront revalidation', () => {
+    const write = (path: string, method: string, segs: string[], body = '{}') =>
+      handleStaffRequest(req(path, { method, body }), segs)
+
+    it('expires the store tag at once after a store write that succeeded', async () => {
+      mockApi(() => jsonRes({ data: {} }))
+      const res = await write('/admin/api/store', 'PATCH', ['store'])
+      expect(res.status).toBe(200)
+      expect(revalidateTag.mock.calls).toEqual([['store', { expire: 0 }]])
+    })
+
+    it('expires the store and every page after a page write or delete', async () => {
+      mockApi(() => jsonRes({ data: {} }, 201))
+      await write('/admin/api/pages', 'POST', ['pages'])
+      expect(revalidateTag.mock.calls).toEqual([
+        ['store', { expire: 0 }],
+        ['pages', { expire: 0 }],
+      ])
+      revalidateTag.mockReset()
+      mockApi(() => new Response(null, { status: 204 }))
+      await handleStaffRequest(req(`/admin/api/pages/${id}`, { method: 'DELETE' }), ['pages', id])
+      expect(revalidateTag.mock.calls.map((c) => c[0])).toEqual(['store', 'pages'])
+    })
+
+    it('does not expire anything when the API refuses the write', async () => {
+      for (const status of [400, 403, 409, 422, 500]) {
+        mockApi(() => jsonRes({ error: { code: 'X', message: 'no' } }, status))
+        const res = await write('/admin/api/store', 'PATCH', ['store'])
+        expect(res.status).toBe(status)
+      }
+      expect(revalidateTag).not.toHaveBeenCalled()
+    })
+
+    it('does not expire anything when the API cannot be reached or a request is refused first', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => {
+          throw new Error('down')
+        }),
+      )
+      expect((await write('/admin/api/store', 'PATCH', ['store'])).status).toBe(502)
+      const foreign = await handleStaffRequest(
+        req('/admin/api/store', { method: 'PATCH', origin: 'http://evil.example', body: '{}' }),
+        ['store'],
+      )
+      expect(foreign.status).toBe(403)
+      expect(revalidateTag).not.toHaveBeenCalled()
+    })
+
+    it('leaves reads and writes of other areas alone', async () => {
+      mockApi(() => jsonRes({ data: {} }))
+      await handleStaffRequest(req('/admin/api/store'), ['store'])
+      await write('/admin/api/shipping-zones', 'POST', ['shipping-zones'])
+      await write('/admin/api/roles', 'POST', ['roles'])
+      expect(revalidateTag).not.toHaveBeenCalled()
+    })
   })
 })

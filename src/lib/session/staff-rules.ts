@@ -6,6 +6,7 @@
  * Nothing here is a general proxy. The API still checks the staff member's permissions.
  */
 import { SEGMENT, UUID } from './route-guards'
+import { REVALIDATION } from './revalidation'
 
 export type StaffMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -46,14 +47,25 @@ export const QUERY_PATTERNS = {
   mediaStatus: choice('pending_upload', 'processing', 'ready', 'failed'),
   jobKind: choice('import', 'export'),
   jobStatus: choice('pending', 'running', 'completed', 'completed_with_errors', 'failed'),
+  pageStatus: choice('draft', 'published'),
 } as const satisfies Record<string, RegExp>
 
 type QueryKind = keyof typeof QUERY_PATTERNS
 type Query = Readonly<Record<string, QueryKind>>
 
+/**
+ * What a `:name` segment may be. `:id` is a UUID; `:event` is a notification event key such as
+ * `order.confirmed` or `staff.order_placed`; `:locale` is a language the email templates have.
+ */
+export const PARAMS: Readonly<Record<string, RegExp>> = {
+  ':id': UUID,
+  ':event': /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*$/,
+  ':locale': choice('en', 'bn'),
+}
+
 export type StaffRule = {
   method: StaffMethod
-  /** Literal segments after `/v1/admin`, or `:id` for a UUID. */
+  /** Literal segments after `/v1/admin`, or a `PARAMS` name such as `:id` (a UUID). */
   parts: readonly string[]
   /** Query keys that pass, each with the pattern its value must match. */
   query?: Query
@@ -63,6 +75,11 @@ export type StaffRule = {
   stream?: boolean
   /** The `Idempotency-Key` header is passed on. */
   idempotent?: boolean
+  /**
+   * Storefront cache areas (keys of `REVALIDATION`) to refresh after a 2xx answer. For writes the
+   * API sends no webhook for: the store profile, pages, policies and branding.
+   */
+  revalidates?: readonly (keyof typeof REVALIDATION)[]
 }
 
 const page = { limit: 'limit', cursor: 'cursor' } as const
@@ -117,7 +134,9 @@ export const STAFF_RULES: readonly StaffRule[] = [
   { method: 'POST', parts: ['media', 'uploads'], body: true },
   { method: 'GET', parts: ['media', ':id'] },
   { method: 'POST', parts: ['media', ':id', 'complete'] },
-  { method: 'DELETE', parts: ['media', ':id'] },
+  // Alt text and removal show on the storefront when the picture is a logo or banner.
+  { method: 'PATCH', parts: ['media', ':id'], body: true, revalidates: ['store'] },
+  { method: 'DELETE', parts: ['media', ':id'], revalidates: ['store'] },
 
   // Categories and collections
   {
@@ -172,8 +191,14 @@ export const STAFF_RULES: readonly StaffRule[] = [
   { method: 'POST', parts: ['orders', ':id', 'refunds', ':id', 'retry'] },
   { method: 'GET', parts: ['orders', ':id', 'invoice.pdf'], stream: true },
 
-  // Shipping rates, read only: the manual order picks one (`shipping:read`)
+  // Shipping zones and rates (the manual order also reads them with `shipping:read`)
   { method: 'GET', parts: ['shipping-zones'] },
+  { method: 'POST', parts: ['shipping-zones'], body: true },
+  { method: 'PATCH', parts: ['shipping-zones', ':id'], body: true },
+  { method: 'DELETE', parts: ['shipping-zones', ':id'] },
+  { method: 'POST', parts: ['shipping-zones', ':id', 'rates'], body: true },
+  { method: 'PATCH', parts: ['shipping-rates', ':id'], body: true },
+  { method: 'DELETE', parts: ['shipping-rates', ':id'] },
 
   // Customers (part B)
   {
@@ -202,6 +227,54 @@ export const STAFF_RULES: readonly StaffRule[] = [
   { method: 'GET', parts: ['coupons', ':id'] },
   { method: 'PATCH', parts: ['coupons', ':id'], body: true },
   { method: 'DELETE', parts: ['coupons', ':id'] },
+
+  // Settings (Phase 7, part A). The store profile, policies, pages and branding send no webhook,
+  // so a write refreshes the storefront's cached copy itself (`revalidates`).
+  { method: 'GET', parts: ['store'] },
+  { method: 'PATCH', parts: ['store'], body: true, revalidates: ['store'] },
+  { method: 'GET', parts: ['pages'], query: { ...page, status: 'pageStatus' } },
+  { method: 'POST', parts: ['pages'], body: true, revalidates: ['store', 'pages'] },
+  { method: 'GET', parts: ['pages', ':id'] },
+  { method: 'PATCH', parts: ['pages', ':id'], body: true, revalidates: ['store', 'pages'] },
+  { method: 'DELETE', parts: ['pages', ':id'], revalidates: ['store', 'pages'] },
+
+  // Payments: one gateway, SSLCommerz. The store info lists the online methods it gives.
+  { method: 'GET', parts: ['payments', 'gateways'] },
+  {
+    method: 'PUT',
+    parts: ['payments', 'gateways', 'sslcommerz'],
+    body: true,
+    revalidates: ['store'],
+  },
+  { method: 'DELETE', parts: ['payments', 'gateways', 'sslcommerz'], revalidates: ['store'] },
+
+  // Notifications, email and WhatsApp (read only: no credentials pass through this app)
+  { method: 'GET', parts: ['notifications', 'settings'] },
+  { method: 'PUT', parts: ['notifications', 'settings'], body: true },
+  { method: 'GET', parts: ['notifications', 'test-recipients'] },
+  { method: 'POST', parts: ['notifications', 'test-recipients'], body: true },
+  { method: 'POST', parts: ['notifications', 'test-recipients', ':id', 'verify'], body: true },
+  { method: 'DELETE', parts: ['notifications', 'test-recipients', ':id'] },
+  { method: 'GET', parts: ['email', 'settings'] },
+  { method: 'PUT', parts: ['email', 'settings'], body: true },
+  { method: 'GET', parts: ['email', 'templates'] },
+  { method: 'POST', parts: ['email', 'templates', 'preview'], body: true },
+  { method: 'PUT', parts: ['email', 'templates', ':event', ':locale'], body: true },
+  { method: 'DELETE', parts: ['email', 'templates', ':event', ':locale'] },
+  { method: 'GET', parts: ['whatsapp', 'account'] },
+  { method: 'GET', parts: ['whatsapp', 'templates'] },
+  { method: 'POST', parts: ['whatsapp', 'templates', 'sync'] },
+
+  // Staff and roles
+  { method: 'GET', parts: ['staff'] },
+  { method: 'POST', parts: ['staff', 'invites'], body: true },
+  { method: 'PATCH', parts: ['staff', ':id'], body: true },
+  { method: 'DELETE', parts: ['staff', ':id'] },
+  { method: 'POST', parts: ['staff', ':id', 'resend-invite'] },
+  { method: 'GET', parts: ['roles'] },
+  { method: 'POST', parts: ['roles'], body: true },
+  { method: 'PATCH', parts: ['roles', ':id'], body: true },
+  { method: 'DELETE', parts: ['roles', ':id'] },
 ]
 
 export type StaffRoute = {
@@ -211,6 +284,8 @@ export type StaffRoute = {
   body: boolean
   stream: boolean
   idempotent: boolean
+  /** Storefront cache tags to expire once the API has answered 2xx. */
+  revalidates: readonly string[]
 }
 
 export type StaffMatch =
@@ -242,7 +317,10 @@ export function matchStaffRoute(
     (r) =>
       r.method === m &&
       r.parts.length === segments.length &&
-      r.parts.every((p, i) => (p === ':id' ? UUID.test(segments[i] as string) : p === segments[i])),
+      r.parts.every((p, i) => {
+        const shape = PARAMS[p]
+        return shape ? shape.test(segments[i] as string) : p === segments[i]
+      }),
   )
   if (!rule) return { kind: 'not_found' }
   const qs = new URLSearchParams()
@@ -261,6 +339,7 @@ export function matchStaffRoute(
       body: rule.body === true,
       stream: rule.stream === true,
       idempotent: rule.idempotent === true,
+      revalidates: (rule.revalidates ?? []).flatMap((area) => REVALIDATION[area]),
     },
   }
 }

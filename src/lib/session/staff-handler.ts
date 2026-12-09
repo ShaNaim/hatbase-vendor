@@ -1,4 +1,5 @@
 import 'server-only'
+import { revalidateTag } from 'next/cache'
 import { NextResponse, type NextRequest } from 'next/server'
 import { readTextLimited } from './body-limit'
 import {
@@ -68,6 +69,11 @@ export async function handleStaffRequest(request: NextRequest, segments: readonl
       502,
       outcome.cookies,
     )
+
+  // The storefront caches what these writes change and gets no webhook for them. Only a 2xx
+  // means something changed; `expire: 0` drops the cached copy at once, not after a minute.
+  if (status >= 200 && status < 300)
+    for (const tag of route.revalidates) revalidateTag(tag, { expire: 0 })
 
   const headers = new Headers()
   for (const name of PASS) {
