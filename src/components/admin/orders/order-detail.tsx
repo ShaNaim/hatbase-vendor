@@ -170,6 +170,9 @@ export function OrderDetailView({ id }: { id: string }) {
                 order.customer.name
               )}
             </p>
+            {!order.customer.id ? (
+              <p className="text-sm text-muted-foreground">Guest checkout: no account.</p>
+            ) : null}
             {order.customer.phone ? <p>{order.customer.phone}</p> : null}
             {order.customer.email ? <p className="break-all">{order.customer.email}</p> : null}
             {order.customerNote ? (

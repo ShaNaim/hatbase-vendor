@@ -392,6 +392,23 @@ describe('OrderDetailView', () => {
     expect(events[0]).toHaveTextContent('Staff only')
   })
 
+  it('says a guest order has no customer page and links no one', async () => {
+    mockStaffApi({
+      ...meRoute(),
+      [`GET /admin/api/orders/${ORDER_ID}`]: () => ({
+        body: {
+          data: orderDetail({
+            customer: { id: null, name: 'Guest Buyer', email: null, phone: '+8801712345678' },
+          }),
+        },
+      }),
+      [`GET /admin/api/orders/${ORDER_ID}/events`]: () => ({ body: { data: [] } }),
+    })
+    renderAdmin(<OrderDetailView id={ORDER_ID} />)
+    expect(await screen.findByText('Guest checkout: no account.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Guest Buyer' })).toBeNull()
+  })
+
   it('records the whole cash amount as paid and refuses a partial one', async () => {
     const calls = mockStaffApi({
       ...meRoute(),
