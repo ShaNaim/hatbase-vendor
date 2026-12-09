@@ -20,61 +20,63 @@ export function SalesChart({ series }: { series: Sales['series'] }) {
   return (
     <figure>
       <svg
-        viewBox={`0 0 ${W} ${H + 24}`}
+        viewBox={`0 0 ${W} ${H + 42}`}
         role="img"
         aria-label={`Revenue per day, ${first ? label(first.start) : ''} to ${last ? label(last.start) : ''}, ${formatBdt(total, 'en')} in all`}
         className="h-auto w-full"
       >
-        <line x1="0" x2={W} y1={H} y2={H} stroke="var(--color-border)" strokeWidth="2" />
-        <line
-          x1="0"
-          x2={W}
-          y1="1"
-          y2="1"
-          stroke="var(--color-border)"
-          strokeWidth="1"
-          strokeDasharray="4 4"
-        />
-        <text x="2" y="14" fontSize="12" fill="var(--color-muted-foreground)">
-          {formatBdt(max, 'en')}
-        </text>
-        {bars.map((b) => {
-          const p = series[b.index]!
-          return (
-            <g key={p.start}>
-              <rect x={b.x - 2} y="0" width={b.width + 4} height={H} fill="transparent">
-                <title>{`${label(p.start)}: ${formatBdt(p.revenue, 'en')}, ${p.ordersCount} order${p.ordersCount === 1 ? '' : 's'}`}</title>
-              </rect>
-              {b.height > 0 ? (
-                <rect
-                  x={b.x}
-                  y={b.y}
-                  width={b.width}
-                  height={b.height}
-                  rx="4"
-                  fill="var(--color-accent)"
-                  pointerEvents="none"
-                />
-              ) : null}
-            </g>
-          )
-        })}
-        {first ? (
-          <text x="0" y={H + 18} fontSize="12" fill="var(--color-muted-foreground)">
-            {label(first.start)}
+        <g transform="translate(0 18)">
+          <line x1="0" x2={W} y1={H} y2={H} stroke="var(--color-border)" strokeWidth="2" />
+          <line
+            x1="0"
+            x2={W}
+            y1="1"
+            y2="1"
+            stroke="var(--color-border)"
+            strokeWidth="1"
+            strokeDasharray="4 4"
+          />
+          <text x="2" y="-5" fontSize="12" fill="var(--color-muted-foreground)">
+            {formatBdt(max, 'en')}
           </text>
-        ) : null}
-        {last && series.length > 1 ? (
-          <text
-            x={W}
-            y={H + 18}
-            fontSize="12"
-            textAnchor="end"
-            fill="var(--color-muted-foreground)"
-          >
-            {label(last.start)}
-          </text>
-        ) : null}
+          {bars.map((b) => {
+            const p = series[b.index]!
+            return (
+              <g key={p.start}>
+                <rect x={b.x - 2} y="0" width={b.width + 4} height={H} fill="transparent">
+                  <title>{`${label(p.start)}: ${formatBdt(p.revenue, 'en')}, ${p.ordersCount} order${p.ordersCount === 1 ? '' : 's'}`}</title>
+                </rect>
+                {b.height > 0 ? (
+                  <rect
+                    x={b.x}
+                    y={b.y}
+                    width={b.width}
+                    height={b.height}
+                    rx="4"
+                    fill="var(--color-accent)"
+                    pointerEvents="none"
+                  />
+                ) : null}
+              </g>
+            )
+          })}
+          {first ? (
+            <text x="0" y={H + 18} fontSize="12" fill="var(--color-muted-foreground)">
+              {label(first.start)}
+            </text>
+          ) : null}
+          {last && series.length > 1 ? (
+            <text
+              x={W}
+              y={H + 18}
+              fontSize="12"
+              textAnchor="end"
+              fill="var(--color-muted-foreground)"
+            >
+              {label(last.start)}
+            </text>
+          ) : null}
+        </g>
       </svg>
       <figcaption className="sr-only">Revenue per day</figcaption>
       <details className="mt-2">
