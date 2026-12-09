@@ -10,9 +10,12 @@ export type NavItem = {
 /** One list of sections. Adding a page to the panel means adding a line here. */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/admin', label: 'Dashboard' },
+  { href: '/admin/orders', label: 'Orders', permission: 'orders:read' },
   { href: '/admin/products', label: 'Products', permission: 'products:read' },
   { href: '/admin/categories', label: 'Categories', permission: 'categories:read' },
   { href: '/admin/collections', label: 'Collections', permission: 'categories:read' },
+  { href: '/admin/customers', label: 'Customers', permission: 'customers:read' },
+  { href: '/admin/coupons', label: 'Coupons', permission: 'coupons:read' },
   { href: '/admin/developers', label: 'Developers', permission: 'api_keys:read' },
 ]
 
