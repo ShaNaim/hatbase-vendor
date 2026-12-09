@@ -90,13 +90,28 @@ async function backToShop(page: Page, orderId: string) {
   }
 }
 
-async function whatsappCode(phone: string): Promise<string | null> {
-  const mailbox = `${phone.replace(/\D/g, '')}@whatsapp.devsink.local`
+function mailboxOf(phone: string): string {
+  return `${phone.replace(/\D/g, '')}@whatsapp.devsink.local`
+}
+
+async function messageIds(phone: string): Promise<Set<string>> {
+  const found = (await (
+    await fetch(
+      `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${mailboxOf(phone)}`)}&limit=50`,
+    )
+  ).json()) as { messages?: { ID: string }[] }
+  return new Set((found.messages ?? []).map((m) => m.ID))
+}
+
+/** The code in the newest message to `phone` that is not in `seen` (older messages hold older codes). */
+async function whatsappCode(phone: string, seen: Set<string>): Promise<string | null> {
   for (let i = 0; i < 30; i++) {
     const found = (await (
-      await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${mailbox}`)}&limit=1`)
+      await fetch(
+        `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${mailboxOf(phone)}`)}&limit=10`,
+      )
     ).json()) as { messages?: { ID: string }[] }
-    const id = found.messages?.[0]?.ID
+    const id = found.messages?.find((m) => !seen.has(m.ID))?.ID
     if (id) {
       const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${id}`)).json()) as {
         Text: string
@@ -191,6 +206,8 @@ test('cash on delivery to Dhaka, wrong code, then the right one', async ({ page,
   await page.goto('/en/checkout')
   await fillCheckout(page, TEST_PHONE ?? '01712345678')
   await expect(page.getByRole('radio', { name: /Cash on delivery/ })).toBeChecked()
+  // Messages already there hold codes for earlier orders.
+  const seen = TEST_PHONE ? await messageIds(TEST_PHONE) : new Set<string>()
   await page.getByRole('button', { name: 'Place order' }).click()
 
   await expect(page).toHaveURL(/\/en\/order\/[0-9a-f-]{36}$/)
@@ -226,9 +243,8 @@ test('cash on delivery to Dhaka, wrong code, then the right one', async ({ page,
     !TEST_PHONE,
     'E2E_TEST_PHONE is not set. Verify a test recipient first (README: "Add a free test recipient"), then run with E2E_TEST_PHONE=+8801... to test the code step.',
   )
-  const resend = page.getByRole('button', { name: /Send a new code/ })
-  await expect(resend).toBeEnabled({ timeout: 70_000 })
-  const first = await whatsappCode(TEST_PHONE as string)
+  // The code sent when the order was placed (the resend cooldown is a minute, too long to wait here).
+  const first = await whatsappCode(TEST_PHONE as string, seen)
   expect(
     first,
     `no code reached ${TEST_PHONE} in Mailpit: is that phone a verified test recipient?`,
