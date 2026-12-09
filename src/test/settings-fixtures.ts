@@ -1,5 +1,13 @@
 import { me } from './admin-utils'
-import type { PageRow, ShippingRateRow, ShippingZone, StoreSettings } from '@/features/admin/types'
+import type {
+  EmailTemplate,
+  NotificationSetting,
+  PageRow,
+  ShippingRateRow,
+  ShippingZone,
+  StoreSettings,
+  TestRecipient,
+} from '@/features/admin/types'
 
 export const ALL_SETTINGS_PERMISSIONS = [
   'store:read',
@@ -105,3 +113,53 @@ export const zoneRow = (over: Partial<ShippingZone> = {}): ShippingZone => ({
   updatedAt: '2026-12-01T00:00:00.000Z',
   ...over,
 })
+
+export const notificationSettings = (): NotificationSetting[] => [
+  {
+    eventKey: 'order.confirmed',
+    channel: 'whatsapp',
+    audience: 'customer',
+    description: 'Order confirmed',
+    enabled: false,
+    variables: ['orderNumber'],
+  },
+  {
+    eventKey: 'order.confirmed',
+    channel: 'email',
+    audience: 'customer',
+    description: 'Order confirmed',
+    enabled: true,
+    variables: ['orderNumber'],
+  },
+  {
+    eventKey: 'order.created',
+    channel: 'email',
+    audience: 'staff',
+    description: 'New order',
+    enabled: true,
+    variables: ['orderNumber'],
+  },
+]
+
+export const emailTemplate = (over: Partial<EmailTemplate> = {}): EmailTemplate => ({
+  eventKey: 'order.confirmed',
+  locale: 'en',
+  subject: 'Order {{orderNumber}} confirmed',
+  html: '<p>Thanks {{customerName}}</p>',
+  text: 'Thanks {{customerName}}',
+  overridden: false,
+  variables: ['orderNumber', 'customerName'],
+  itemVariables: ['title'],
+  ...over,
+})
+
+export const recipient = (over: Partial<TestRecipient> = {}): TestRecipient => ({
+  id: '77777777-7777-4777-8777-777777777777',
+  channel: 'email',
+  address: 'tester@example.com',
+  verified: false,
+  verifiedAt: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  ...over,
+})
+export const RECIPIENT_ID = '77777777-7777-4777-8777-777777777777'

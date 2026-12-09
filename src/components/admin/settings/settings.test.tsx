@@ -5,10 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockStaffApi, renderAdmin } from '@/test/admin-utils'
 import { router } from '@/test/nav-mock'
 import {
+  emailTemplate,
+  notificationSettings,
   PAGE_ID,
   pageRow,
   RATE_ID,
   rateRow,
+  RECIPIENT_ID,
+  recipient,
   settingsMe,
   storeSettings,
   ZONE_ID,
@@ -17,8 +21,10 @@ import {
 import { BrandingView } from './branding-settings'
 import { PageCreate, PagesList } from './pages-settings'
 import { PoliciesView } from './policies-settings'
+import { NotificationsView } from './notifications-settings'
 import { PaymentsView } from './payments-settings'
 import { ShippingView } from './shipping-settings'
+import { TestRecipientsView } from './test-recipients'
 import { SettingsFrame } from './settings-frame'
 import { StoreSettingsView } from './store-settings'
 
@@ -435,6 +441,252 @@ describe('PaymentsView', () => {
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove SSLCommerz' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+  })
+})
+
+describe('NotificationsView', () => {
+  const routes = () => ({
+    ...settingsMe(),
+    'GET /admin/api/notifications/settings': () => ({ body: { data: notificationSettings() } }),
+    'GET /admin/api/email/settings': () => ({
+      body: { data: { fromName: 'Mati', replyTo: null } },
+    }),
+    'GET /admin/api/email/templates': () => ({
+      body: { data: [emailTemplate(), emailTemplate({ locale: 'bn', overridden: true })] },
+    }),
+    'GET /admin/api/whatsapp/account': () => ({
+      status: 404,
+      body: { error: { code: 'WHATSAPP_ACCOUNT_NOT_FOUND', message: 'none' } },
+    }),
+    'GET /admin/api/whatsapp/templates': () => ({
+      body: {
+        data: [
+          {
+            id: 'w',
+            name: 'order_confirm',
+            language: 'en',
+            category: 'UTILITY',
+            eventKey: null,
+            status: 'approved',
+            lastSyncedAt: null,
+          },
+        ],
+      },
+    }),
+  })
+
+  it('toggles exactly one setting and shows what it did', async () => {
+    const calls = mockStaffApi({
+      ...routes(),
+      'PUT /admin/api/notifications/settings': () => ({ body: { data: notificationSettings() } }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<NotificationsView />)
+    const box = await screen.findByTestId('toggle-customer:order.confirmed:whatsapp')
+    expect(box).not.toBeChecked()
+    await user.click(box)
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      settings: [
+        { eventKey: 'order.confirmed', channel: 'whatsapp', audience: 'customer', enabled: true },
+      ],
+    })
+    expect(
+      await screen.findByText(/WhatsApp for "Order confirmed" switched on/),
+    ).toBeInTheDocument()
+  })
+
+  it('saves the sender with null for an empty reply-to', async () => {
+    const calls = mockStaffApi({
+      ...routes(),
+      'PUT /admin/api/email/settings': () => ({
+        body: { data: { fromName: 'Mati', replyTo: null } },
+      }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<NotificationsView />)
+    const name = await screen.findByLabelText('Sender name')
+    await user.clear(name)
+    await user.type(name, 'Mati & Moni')
+    await user.click(screen.getByRole('button', { name: 'Save email sender' }))
+    await waitFor(() =>
+      expect(
+        calls.find((c) => c.method === 'PUT' && c.path.endsWith('/email/settings'))?.body,
+      ).toEqual({ fromName: 'Mati & Moni', replyTo: null }),
+    )
+  })
+
+  it('edits a template, previews a draft in a sandboxed frame, and removes an override after asking', async () => {
+    const calls = mockStaffApi(
+      {
+        ...routes(),
+        'POST /admin/api/email/templates/preview': () => ({
+          body: { data: { subject: 'Order 1 confirmed', html: '<p>Hi</p>', text: 'Hi' } },
+        }),
+        'PUT /admin/api/email/templates/order.confirmed/en': () => ({
+          body: { data: emailTemplate() },
+        }),
+        'DELETE /admin/api/email/templates/order.confirmed/bn': () => ({ status: 204 }),
+      },
+      { 'email.custom_templates.enabled': true },
+    )
+    const user = userEvent.setup()
+    renderAdmin(<NotificationsView />)
+    await user.click(await screen.findByRole('button', { name: 'Edit order.confirmed (English)' }))
+    let dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('{{orderNumber}}')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Remove my changes' })).toBeNull()
+    await user.click(within(dialog).getByRole('button', { name: 'Preview' }))
+    const frame = await within(dialog).findByTitle('Email preview')
+    expect(frame).toHaveAttribute('sandbox', '')
+    await user.click(within(dialog).getByRole('button', { name: 'Save template' }))
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === 'PUT' && c.path.includes('/templates/'))).toBe(true),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    await user.click(await screen.findByRole('button', { name: 'Edit order.confirmed (Bengali)' }))
+    dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Remove my changes' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    const dialogs = await screen.findAllByRole('dialog')
+    await user.click(
+      within(dialogs[dialogs.length - 1]!).getByRole('button', { name: 'Remove changes' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+  })
+
+  it('reads templates but offers no editing when the plan has no custom templates', async () => {
+    mockStaffApi(routes(), { 'email.custom_templates.enabled': false })
+    const user = userEvent.setup()
+    renderAdmin(<NotificationsView />)
+    expect(
+      await screen.findByText(/Changing the wording of emails is not part of your plan/),
+    ).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'View order.confirmed (English)' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: 'Save template' })).toBeNull()
+    expect(within(dialog).getByLabelText(/^Subject/)).toBeDisabled()
+  })
+
+  it('says the shared WhatsApp number is used, and offers no sync without an own number', async () => {
+    mockStaffApi(routes())
+    renderAdmin(<NotificationsView />)
+    expect(await screen.findByText(/platform's shared WhatsApp number/)).toBeInTheDocument()
+    expect(screen.getByText('order_confirm')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sync templates' })).toBeNull()
+  })
+
+  it('syncs WhatsApp templates when an own number exists and the plan allows', async () => {
+    const calls = mockStaffApi(
+      {
+        ...routes(),
+        'GET /admin/api/whatsapp/account': () => ({
+          body: {
+            data: {
+              id: 'a',
+              mode: 'byo',
+              wabaId: 'w',
+              phoneNumberId: 'p',
+              displayPhone: '+8801700000009',
+              status: 'active',
+              qualityRating: 'GREEN',
+              createdAt: 'x',
+              updatedAt: 'x',
+            },
+          },
+        }),
+        'POST /admin/api/whatsapp/templates/sync': () => ({
+          status: 202,
+          body: { data: { status: 'queued' } },
+        }),
+      },
+      { 'whatsapp.own_number.enabled': true },
+    )
+    const user = userEvent.setup()
+    renderAdmin(<NotificationsView />)
+    await user.click(await screen.findByRole('button', { name: 'Sync templates' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(screen.getByText(/Your own number/)).toBeInTheDocument()
+  })
+})
+
+describe('TestRecipientsView', () => {
+  const list = (rows: unknown[]) => ({
+    'GET /admin/api/notifications/test-recipients': () => ({ body: { data: rows } }),
+  })
+
+  it('explains why they exist and adds one, sending a phone as E.164', async () => {
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      ...list([]),
+      'POST /admin/api/notifications/test-recipients': () => ({
+        status: 201,
+        body: { data: recipient() },
+      }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<TestRecipientsView />)
+    expect(
+      await screen.findByText(/in test mode, customers only get messages/i),
+    ).toBeInTheDocument()
+    await user.selectOptions(await screen.findByLabelText('Kind'), 'whatsapp')
+    await user.type(screen.getByLabelText(/^Phone number/), '01700000001')
+    await user.click(screen.getByRole('button', { name: 'Add and send code' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      channel: 'whatsapp',
+      address: '+8801700000001',
+    })
+  })
+
+  it('verifies with the code, showing a wrong code politely', async () => {
+    let tries = 0
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      ...list([recipient()]),
+      [`POST /admin/api/notifications/test-recipients/${RECIPIENT_ID}/verify`]: () =>
+        tries++ === 0
+          ? { status: 400, body: { error: { code: 'CODE_INVALID', message: 'bad' } } }
+          : { body: { data: recipient({ verified: true }) } },
+    })
+    const user = userEvent.setup()
+    renderAdmin(<TestRecipientsView />)
+    const code = await screen.findByLabelText(/Code sent to tester@example.com/)
+    await user.type(code, '111111')
+    await user.click(screen.getByRole('button', { name: 'Verify' }))
+    expect(await screen.findByText(/That code is not right/)).toBeInTheDocument()
+    await user.clear(code)
+    await user.type(code, '222222')
+    await user.click(screen.getByRole('button', { name: 'Verify' }))
+    await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2))
+    expect(calls.filter((c) => c.method === 'POST')[1]?.body).toEqual({ code: '222222' })
+  })
+
+  it('does not call the API for a code that is not six digits', async () => {
+    const calls = mockStaffApi({ ...settingsMe(), ...list([recipient()]) })
+    const user = userEvent.setup()
+    renderAdmin(<TestRecipientsView />)
+    await user.type(await screen.findByLabelText(/Code sent to/), '12')
+    await user.click(screen.getByRole('button', { name: 'Verify' }))
+    expect(await screen.findByText('Enter the 6-digit code.')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it('removes a recipient after asking', async () => {
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      ...list([recipient({ verified: true })]),
+      [`DELETE /admin/api/notifications/test-recipients/${RECIPIENT_ID}`]: () => ({ status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<TestRecipientsView />)
+    await user.click(await screen.findByRole('button', { name: 'Remove tester@example.com' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove recipient' }),
     )
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
   })
