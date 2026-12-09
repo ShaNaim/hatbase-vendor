@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Heart, LogOut, MapPin, Package, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -25,10 +25,12 @@ export function AccountShell({ children, wishlist }: { children: ReactNode; wish
     () => true, // the server only renders this page for someone with a session cookie
   )
 
+  // Set while this page signs the shopper out, so the guard does not send them to sign-in.
+  const leaving = useRef(false)
   useEffect(() => {
     if (!ctx) return
     const check = () => {
-      if (!ctx.auth.isSignedIn())
+      if (!ctx.auth.isSignedIn() && !leaving.current)
         router.replace(`/account/login?next=${encodeURIComponent(pathname)}`)
     }
     check()
@@ -41,10 +43,12 @@ export function AccountShell({ children, wishlist }: { children: ReactNode; wish
     if (!ctx) return
     setSigningOut(true)
     setProblem(false)
+    leaving.current = true
     try {
       await ctx.session.signOut()
       router.replace('/')
     } catch {
+      leaving.current = false
       setProblem(true)
       setSigningOut(false)
     }
