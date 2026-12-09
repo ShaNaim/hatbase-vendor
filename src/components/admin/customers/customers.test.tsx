@@ -7,7 +7,7 @@ import { CustomerList } from './customer-list'
 import { mockStaffApi, renderAdmin } from '@/test/admin-utils'
 import { meRoute, orderRow } from '@/test/order-fixtures'
 
-vi.mock('next/navigation', async () => (await import('@/test/admin-utils')).navigationMock())
+vi.mock('next/navigation', async () => (await import('@/test/nav-mock')).navigationMock())
 vi.mock('@/lib/navigate', () => ({ navigate: vi.fn(), reload: vi.fn() }))
 
 afterEach(() => vi.unstubAllGlobals())
