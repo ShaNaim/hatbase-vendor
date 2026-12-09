@@ -33,8 +33,13 @@ type Deps<TBody, TResult> = {
 export function createIdempotentSubmitter<TBody, TResult>(deps: Deps<TBody, TResult>) {
   let inflight: { fingerprint: string; promise: Promise<SubmitOutcome<TResult>> } | null = null
 
-  async function run(fingerprint: string, body: TBody): Promise<SubmitOutcome<TResult>> {
-    const attempt = deps.attempts.begin(fingerprint)
+  async function run(
+    fingerprint: string,
+    body: TBody,
+    scope: string,
+  ): Promise<SubmitOutcome<TResult>> {
+    // The body is stored with the key, so after a reload the very same request can be sent again.
+    const attempt = deps.attempts.begin(fingerprint, { body, cartToken: scope })
     try {
       const result = await deps.send(attempt.key, body)
       deps.attempts.finish()
@@ -48,15 +53,32 @@ export function createIdempotentSubmitter<TBody, TResult>(deps: Deps<TBody, TRes
     }
   }
 
+  function submit(body: TBody, scope = ''): Promise<SubmitOutcome<TResult>> {
+    const fingerprint = stableStringify({ scope, body })
+    if (inflight && inflight.fingerprint === fingerprint) return inflight.promise
+    const promise = run(fingerprint, body, scope).finally(() => {
+      if (inflight?.promise === promise) inflight = null
+    })
+    inflight = { fingerprint, promise }
+    return promise
+  }
+
+  /** The unanswered request kept from an earlier attempt (this page or one before a reload). */
+  function stored(): { body: TBody; scope: string } | null {
+    const request = deps.attempts.current()?.request
+    return request ? { body: request.body as TBody, scope: request.cartToken } : null
+  }
+
   return {
-    submit(body: TBody, scope = ''): Promise<SubmitOutcome<TResult>> {
-      const fingerprint = stableStringify({ scope, body })
-      if (inflight && inflight.fingerprint === fingerprint) return inflight.promise
-      const promise = run(fingerprint, body).finally(() => {
-        if (inflight?.promise === promise) inflight = null
-      })
-      inflight = { fingerprint, promise }
-      return promise
+    submit,
+    stored,
+    /**
+     * Sends the stored request again, exactly as it was, with its key: the API replays it or runs
+     * it once. Null when nothing is stored.
+     */
+    resend(): Promise<SubmitOutcome<TResult>> | null {
+      const s = stored()
+      return s ? submit(s.body, s.scope) : null
     },
     /** Is an earlier attempt still unanswered (a reload, a lost connection)? */
     hasUnanswered: () => deps.attempts.current() !== null,

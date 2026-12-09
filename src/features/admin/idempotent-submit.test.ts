@@ -33,6 +33,29 @@ describe('createIdempotentSubmitter', () => {
     expect(sender).toHaveBeenCalledTimes(1)
   })
 
+  it('after a reload, re-sends exactly the stored request with its key', async () => {
+    const storage = memoryStorage()
+    let n = 0
+    const attempts = () => createAttemptStore('t', storage, Date.now, () => `key-${++n}`)
+    const lost = createIdempotentSubmitter<{ amount: number }, string>({
+      attempts: attempts(),
+      send: () => Promise.reject(err(0, 'NETWORK_ERROR')),
+    })
+    expect((await lost.submit({ amount: 500 }, 'order-1')).kind).toBe('uncertain')
+
+    // A new page: a new submitter over the same storage.
+    const sender = vi.fn(async () => 'ok')
+    const fresh = createIdempotentSubmitter<{ amount: number }, string>({
+      attempts: attempts(),
+      send: sender,
+    })
+    expect(fresh.stored()).toEqual({ body: { amount: 500 }, scope: 'order-1' })
+    expect(await fresh.resend()).toEqual({ kind: 'done', result: 'ok' })
+    expect(sender).toHaveBeenCalledWith('key-1', { amount: 500 })
+    expect(fresh.stored()).toBeNull()
+    expect(fresh.resend()).toBeNull()
+  })
+
   it('spends the key after an answer, so the next write gets a new one', async () => {
     const { submitter, sender } = setup(async () => 'ok')
     await submitter.submit({ amount: 100 })

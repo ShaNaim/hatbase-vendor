@@ -6,7 +6,11 @@ import { Button } from '@/components/ui/button'
 import { staff } from '@/features/admin/client'
 import { errorLine } from '@/features/admin/errors'
 import { useAdminEnv, usePermissions, useStaffMutation } from '@/features/admin/hooks'
-import { attemptsFor, createIdempotentSubmitter } from '@/features/admin/idempotent-submit'
+import {
+  attemptsFor,
+  createIdempotentSubmitter,
+  type SubmitOutcome,
+} from '@/features/admin/idempotent-submit'
 import { paisaToInput } from '@/features/admin/money'
 import {
   REFUND_STATUS_LABEL,
@@ -18,7 +22,7 @@ import {
 import { useToast } from '@/features/admin/toast'
 import type { OrderDetail, OrderRefund } from '@/features/admin/types'
 import { formatBdt, formatDateTime } from '@/lib/format'
-import { Badge, Field, Modal, Notice, Select, TextArea, TextInput } from '../ui'
+import { Badge, Field, Modal, Select, TextArea, TextInput } from '../ui'
 
 type Sent = { amount: number; reason: string; paymentId: string }
 
@@ -34,17 +38,6 @@ function RefundForm({
   const env = useAdminEnv()
   const toast = useToast()
   const queryClient = useQueryClient()
-  const [paymentId, setPaymentId] = useState(targets[0]?.payment.id ?? '')
-  const target = targets.find((t) => t.payment.id === paymentId) ?? targets[0]
-  const refundable = target?.refundable ?? 0
-  const [amount, setAmount] = useState(paisaToInput(refundable))
-  const [reason, setReason] = useState('')
-  const [errors, setErrors] = useState<{ amount?: string; reason?: string }>({})
-  const [busy, setBusy] = useState(false)
-  /** The last attempt got no answer: the refund may exist. The form is locked until it is settled. */
-  const [uncertain, setUncertain] = useState(false)
-  const [failure, setFailure] = useState<string | undefined>()
-
   const [submitter] = useState(() =>
     createIdempotentSubmitter<Sent, OrderRefund>({
       attempts: attemptsFor(`refund.${env}.${order.id}`),
@@ -56,11 +49,33 @@ function RefundForm({
         ).data,
     }),
   )
-  // A reload in the middle of a request leaves an attempt behind: say so, and lock the form.
-  const [earlier] = useState(() => submitter.hasUnanswered())
+  // A reload in the middle of a request leaves an attempt behind: show what was sent, locked.
+  const [saved] = useState(() => submitter.stored()?.body ?? null)
+  const [paymentId, setPaymentId] = useState(saved?.paymentId ?? targets[0]?.payment.id ?? '')
+  const target = targets.find((t) => t.payment.id === paymentId) ?? targets[0]
+  const refundable = target?.refundable ?? 0
+  const [amount, setAmount] = useState(paisaToInput(saved?.amount ?? refundable))
+  const [reason, setReason] = useState(saved?.reason ?? '')
+  const [errors, setErrors] = useState<{ amount?: string; reason?: string }>({})
+  const [busy, setBusy] = useState(false)
+  /** The last attempt got no answer: the refund may exist. The form is locked until it is settled. */
+  const [uncertain, setUncertain] = useState(saved !== null)
+  const [failure, setFailure] = useState<string | undefined>()
   const locked = uncertain
 
   async function send() {
+    if (locked) {
+      // The same request, key and all: never what the fields say now.
+      const again = submitter.resend()
+      if (!again) {
+        setUncertain(false)
+        return
+      }
+      setBusy(true)
+      setFailure(undefined)
+      settle(await again)
+      return
+    }
     const a = parseRefundAmount(amount, refundable)
     const why = reason.trim()
     const next = {
@@ -71,14 +86,19 @@ function RefundForm({
     if (!a.ok || !why || !target) return
     setBusy(true)
     setFailure(undefined)
-    const outcome = await submitter.submit(
-      { amount: a.paisa, reason: why, paymentId: target.payment.id },
-      order.id,
+    settle(
+      await submitter.submit(
+        { amount: a.paisa, reason: why, paymentId: target.payment.id },
+        order.id,
+      ),
     )
+  }
+
+  function settle(outcome: SubmitOutcome<OrderRefund>) {
     setBusy(false)
     if (outcome.kind === 'done') {
       setUncertain(false)
-      const cod = target.payment.method === 'cod'
+      const cod = target?.payment.method === 'cod'
       toast.success(
         cod
           ? `Refund of ${formatBdt(outcome.result.amount, 'en')} recorded. Hand the cash back to the customer.`
@@ -104,13 +124,6 @@ function RefundForm({
       }}
       className="space-y-4"
     >
-      {earlier && !uncertain ? (
-        <Notice role="status">
-          An earlier refund attempt for this order got no answer. If you send exactly the same
-          amount and reason again, it uses the same key and cannot refund twice. If you change
-          anything, check the refunds list first: the earlier one may have gone through.
-        </Notice>
-      ) : null}
       <fieldset disabled={locked || busy} className="min-w-0 space-y-4">
         {targets.length > 1 ? (
           <Field label="Refund from">

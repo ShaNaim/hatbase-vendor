@@ -10,7 +10,11 @@ import { Button } from '@/components/ui/button'
 import { staff } from '@/features/admin/client'
 import { errorLine } from '@/features/admin/errors'
 import { useAdminEnv, usePermissions } from '@/features/admin/hooks'
-import { attemptsFor, createIdempotentSubmitter } from '@/features/admin/idempotent-submit'
+import {
+  attemptsFor,
+  createIdempotentSubmitter,
+  type SubmitOutcome,
+} from '@/features/admin/idempotent-submit'
 import {
   addLine,
   emptyManualOrder,
@@ -160,7 +164,6 @@ export function ManualOrder() {
   const [lines, setLines] = useState<OrderLine[]>([])
   const [linesError, setLinesError] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
-  const [uncertain, setUncertain] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
 
   const form = useForm<ManualOrderValues>({
@@ -179,7 +182,9 @@ export function ManualOrder() {
         (await staff.post<{ data: OrderDetail }>('orders', body, { idempotencyKey: key })).data,
     }),
   )
-  const [earlier] = useState(() => submitter.hasUnanswered())
+  // An attempt left unanswered (here, or before a reload): the form is locked and "Send again"
+  // sends exactly that stored order with its key, whatever the fields say now.
+  const [uncertain, setUncertain] = useState(() => submitter.stored() !== null)
 
   async function place(values: ManualOrderValues) {
     if (lines.length === 0) {
@@ -192,7 +197,21 @@ export function ManualOrder() {
     if (!body) return
     setBusy(true)
     setFailure(undefined)
-    const outcome = await submitter.submit(body)
+    settle(await submitter.submit(body))
+  }
+
+  async function sendAgain() {
+    const again = submitter.resend()
+    if (!again) {
+      setUncertain(false)
+      return
+    }
+    setBusy(true)
+    setFailure(undefined)
+    settle(await again)
+  }
+
+  function settle(outcome: SubmitOutcome<OrderDetail>) {
     setBusy(false)
     if (outcome.kind === 'done') {
       setUncertain(false)
@@ -230,13 +249,6 @@ export function ManualOrder() {
         description="Take an order over the phone. It is cash on delivery and the customer is treated as a guest."
       />
       {!writable ? <Notice className="mb-4">Your role cannot create orders.</Notice> : null}
-      {earlier && !uncertain ? (
-        <Notice role="status" className="mb-4">
-          An earlier attempt to place an order got no answer. If you send exactly the same order
-          again, it uses the same key and cannot be placed twice. Check the orders list first if you
-          are unsure.
-        </Notice>
-      ) : null}
       <form
         noValidate
         aria-label="New phone order"
@@ -464,9 +476,15 @@ export function ManualOrder() {
           </div>
         ) : null}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={!writable || busy}>
-            {busy ? 'Placing…' : uncertain ? 'Send again' : 'Place order'}
-          </Button>
+          {uncertain ? (
+            <Button type="button" disabled={!writable || busy} onClick={() => void sendAgain()}>
+              {busy ? 'Placing…' : 'Send again'}
+            </Button>
+          ) : (
+            <Button type="submit" disabled={!writable || busy}>
+              {busy ? 'Placing…' : 'Place order'}
+            </Button>
+          )}
           {uncertain ? (
             <Button
               type="button"
