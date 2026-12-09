@@ -161,7 +161,8 @@ export const STAFF_RULES: readonly StaffRule[] = [
   { method: 'GET', parts: ['orders', ':id'] },
   { method: 'GET', parts: ['orders', ':id', 'events'] },
   { method: 'POST', parts: ['orders', ':id', 'transition'], body: true },
-  { method: 'POST', parts: ['orders', ':id', 'confirm'] },
+  // The API wants a JSON object here, even an empty one: with no body it answers 400.
+  { method: 'POST', parts: ['orders', ':id', 'confirm'], body: true },
   { method: 'POST', parts: ['orders', ':id', 'notes'], body: true },
   { method: 'POST', parts: ['orders', ':id', 'shipments'], body: true },
   { method: 'PATCH', parts: ['orders', ':id', 'shipments', ':id'], body: true },

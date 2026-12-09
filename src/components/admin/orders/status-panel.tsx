@@ -20,7 +20,7 @@ export function StatusPanel({ order }: { order: OrderDetail }) {
 
   const move = useStaffMutation({
     mutationFn: async (a: StatusAction) => {
-      if (a.kind === 'confirm') return staff.post(`orders/${order.id}/confirm`)
+      if (a.kind === 'confirm') return staff.post(`orders/${order.id}/confirm`, {})
       return staff.post(`orders/${order.id}/transition`, {
         to: a.to,
         ...(note.trim() ? { note: note.trim() } : {}),

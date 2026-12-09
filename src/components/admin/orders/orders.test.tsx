@@ -87,6 +87,8 @@ describe('StatusPanel', () => {
     renderAdmin(<StatusPanel order={orderDetail()} />)
     await user.click(await screen.findByRole('button', { name: 'Confirm by hand' }))
     await waitFor(() => expect(calls.some((c) => c.path.endsWith('/confirm'))).toBe(true))
+    // The API refuses a confirm with no body, so an empty object is sent.
+    expect(calls.find((c) => c.path.endsWith('/confirm'))?.body).toEqual({})
     expect(await screen.findByTestId('toast-success')).toHaveTextContent('Order confirmed.')
   })
 
