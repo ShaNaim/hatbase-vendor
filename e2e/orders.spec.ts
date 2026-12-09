@@ -41,6 +41,8 @@ test.describe('store admin: orders, customers and coupons', () => {
   let origin: string
   let orderUrl = ''
   let orderNumber = ''
+  /** The Dhaka day the order was placed: "today" may have moved on by the time staff filter. */
+  let placedDay = ''
   let couponId = ''
   const problems: string[] = []
 
@@ -101,6 +103,7 @@ test.describe('store admin: orders, customers and coupons', () => {
     await shop.getByLabel('District').selectOption('Dhaka')
     await expect(shop.getByRole('radio', { name: /Standard delivery/ })).toBeChecked()
     await expect(shop.getByRole('radio', { name: /Cash on delivery/ })).toBeChecked()
+    placedDay = today()
     await shop.getByRole('button', { name: 'Place order' }).click()
     await expect(shop).toHaveURL(/\/en\/order\/[0-9a-f-]{36}$/)
     const heading = await shop.getByRole('heading', { level: 1 }).innerText()
@@ -123,15 +126,15 @@ test.describe('store admin: orders, customers and coupons', () => {
     await page.getByLabel('Status', { exact: true }).selectOption('pending')
     await page.getByLabel('Payment method').selectOption('cod')
     await page.getByLabel('Source').selectOption('storefront')
-    await page.getByLabel('Placed from').fill(today())
-    await page.getByLabel('Placed until').fill(today())
+    await page.getByLabel('Placed from').fill(placedDay)
+    await page.getByLabel('Placed until').fill(placedDay)
     await expect(row).toHaveCount(1)
     // Every filter is in the address (the box updates it a moment after each change).
     await expect(page).toHaveURL(/status=pending/)
     await expect(page).toHaveURL(/paymentMethod=cod/)
     await expect(page).toHaveURL(/source=storefront/)
-    await expect(page).toHaveURL(new RegExp(`from=${today()}`))
-    await expect(page).toHaveURL(new RegExp(`to=${today()}`))
+    await expect(page).toHaveURL(new RegExp(`from=${placedDay}`))
+    await expect(page).toHaveURL(new RegExp(`to=${placedDay}`))
     await page.reload()
     await expect(page.getByLabel('Status', { exact: true })).toHaveValue('pending')
     await expect(page.getByTestId('order-row').filter({ hasText: BUYER })).toHaveCount(1)
