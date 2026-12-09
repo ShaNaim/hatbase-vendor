@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockStaffApi, renderAdmin } from '@/test/admin-utils'
 import { settingsMe, storeSettings } from '@/test/settings-fixtures'
+import { BrandingView } from './branding-settings'
 import { SettingsFrame } from './settings-frame'
 import { StoreSettingsView } from './store-settings'
 
@@ -117,5 +118,63 @@ describe('StoreSettingsView', () => {
     expect(await screen.findByText('Set by the platform')).toBeInTheDocument()
     expect(screen.getByText('Asia/Dhaka')).toBeInTheDocument()
     expect(screen.queryByLabelText('Time zone')).toBeNull()
+  })
+})
+
+describe('BrandingView', () => {
+  const media = (alt: string | null = 'Logo') => ({
+    id: '33333333-3333-4333-8333-333333333333',
+    purpose: 'store_asset',
+    status: 'ready',
+    url: 'http://files.example/logo.png',
+    alt,
+    renditions: {},
+  })
+  const MID = media().id
+
+  it('shows each picture, saves its description, and removes it after asking', async () => {
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      'GET /admin/api/store': () => ({ body: { data: storeSettings({ logoMediaId: MID }) } }),
+      [`GET /admin/api/media/${MID}`]: () => ({ body: { data: media() } }),
+      [`PATCH /admin/api/media/${MID}`]: () => ({ body: { data: media('New') } }),
+      'PATCH /admin/api/store': () => ({ body: { data: storeSettings() } }),
+      [`DELETE /admin/api/media/${MID}`]: () => ({ status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<BrandingView />)
+    expect(await screen.findByRole('img', { name: 'Logo' })).toHaveAttribute(
+      'src',
+      'http://files.example/logo.png',
+    )
+    expect(screen.getAllByText('No picture yet.')).toHaveLength(3)
+    const alt = screen.getByLabelText('Description of the picture')
+    await user.clear(alt)
+    await user.type(alt, 'New')
+    await user.click(screen.getByRole('button', { name: 'Save description' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH' && c.path.includes('/media/'))?.body).toEqual({
+        alt: 'New',
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Remove logo' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove logo' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+    expect(calls.find((c) => c.method === 'PATCH' && c.path === '/admin/api/store')?.body).toEqual({
+      logoMediaId: null,
+    })
+  })
+
+  it('offers no change to a role without media or store write', async () => {
+    mockStaffApi({
+      ...settingsMe(['store:read']),
+      'GET /admin/api/store': () => ({ body: { data: storeSettings() } }),
+    })
+    renderAdmin(<BrandingView />)
+    await waitFor(() => expect(screen.getAllByText(/cannot change the pictures/)).toHaveLength(4))
+    expect(screen.queryByRole('button', { name: /Add logo/ })).toBeNull()
   })
 })

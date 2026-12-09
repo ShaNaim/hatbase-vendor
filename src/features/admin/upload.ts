@@ -1,10 +1,16 @@
 import type { MediaRow, MediaUpload } from './types'
 
-export type UploadPurpose = 'product' | 'import'
+export type UploadPurpose = 'product' | 'import' | 'store_asset'
 
 const LIMITS: Record<UploadPurpose, { types: readonly string[]; maxBytes: number; what: string }> =
   {
     product: {
+      types: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+      maxBytes: 10 * 1024 * 1024,
+      what: 'a JPEG, PNG, WebP, AVIF or GIF picture of at most 10 MB',
+    },
+    // Logo, favicon, banner and share picture: the same pictures, shared by test and live.
+    store_asset: {
       types: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
       maxBytes: 10 * 1024 * 1024,
       what: 'a JPEG, PNG, WebP, AVIF or GIF picture of at most 10 MB',
