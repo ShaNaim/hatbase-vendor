@@ -66,7 +66,7 @@ export function DevelopersPanel() {
   const fetchKeys = useCallback(async () => {
     setLoad({ state: 'loading' })
     try {
-      const res = await fetch('/admin/api/api-keys', { credentials: 'same-origin' })
+      const res = await fetch('/admin/api/api-keys?limit=100', { credentials: 'same-origin' })
       if (!res.ok) return setLoad(describeKeysFailure(res.status))
       const body = (await res.json()) as { data: ApiKeyRow[] }
       setLoad({ state: 'ready', keys: body.data })

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { isForwardable, targets } from './allowlist'
+import { matchStaffRoute } from './staff-rules'
+import { listKeysRoute, revealKeyRoute } from './staff-api'
 import { clearedCookies, sessionCookies } from './cookies'
 import { evaluateEnvSwitch, liveUnavailableReason } from './env-switch'
 import { isAllowedOrigin, ownOrigin } from './origin'
@@ -75,29 +76,18 @@ describe('origin check', () => {
   })
 })
 
-describe('allow-list', () => {
+describe('api-keys routes', () => {
   const id = '3f1f6f0e-4d2a-4a6b-9a53-0c1d2e3f4a5b'
-  it('allows exactly the two calls', () => {
-    expect(isForwardable(targets.listApiKeys())).toBe(true)
-    expect(isForwardable(targets.revealApiKey(id))).toBe(true)
+  it('lists through the rule table and reveals through its own route', () => {
+    expect(listKeysRoute().upstream).toBe('/v1/admin/api-keys?limit=100')
+    expect(revealKeyRoute(id).upstream).toBe(`/v1/admin/api-keys/${id}/reveal`)
   })
-  it('refuses everything else', () => {
-    const no = [
-      { method: 'POST', path: '/v1/admin/api-keys' },
-      { method: 'GET', path: '/v1/admin/api-keys/x' },
-      { method: 'GET', path: `/v1/admin/api-keys/${id}/reveal` },
-      { method: 'POST', path: `/v1/admin/api-keys/${id}/revoke` },
-      { method: 'POST', path: `/v1/admin/api-keys/${id}/reveal/../rotate` },
-      { method: 'GET', path: '/v1/platform/tenants' },
-      { method: 'GET', path: 'https://evil.example/v1/admin/api-keys' },
-      { method: 'GET', path: '//evil.example/v1/admin/api-keys' },
-      { method: 'POST', path: '/v1/admin/auth/logout' },
-    ] as const
-    for (const t of no) expect(isForwardable(t), `${t.method} ${t.path}`).toBe(false)
+  it('keeps reveal out of the rule table', () => {
+    expect(matchStaffRoute('POST', ['api-keys', id, 'reveal']).kind).toBe('not_found')
   })
   it('rejects a key id that is not a uuid', () => {
-    expect(() => targets.revealApiKey('../../x')).toThrow()
-    expect(() => targets.revealApiKey('abc')).toThrow()
+    expect(() => revealKeyRoute('../../x')).toThrow()
+    expect(() => revealKeyRoute('abc')).toThrow()
   })
 })
 

@@ -4,7 +4,9 @@
  * and builds the upstream path itself, so a segment can never add a slash, a dot-dot
  * or another route. Nothing here is a general proxy.
  */
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { hasPathTrick, IDEMPOTENCY_KEY, SEGMENT, UUID } from './route-guards'
+
+export { hasPathTrick, IDEMPOTENCY_KEY }
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
 type Query = 'limit' | 'cursor' | 'district'
@@ -68,18 +70,6 @@ const QUERY_VALUE: Record<Query, RegExp> = {
   district: /^[^\u0000-\u001f\u007f]{1,80}$/u,
 }
 
-/** A path that tries to be more than one plain segment sequence, judged on the raw URL path. */
-export function hasPathTrick(rawPathname: string): boolean {
-  return (
-    /%(?:2f|5c|00|2e)/i.test(rawPathname) ||
-    /\/\.{1,2}(?:\/|$)/.test(rawPathname) ||
-    /\/\//.test(rawPathname) ||
-    rawPathname.includes('\\')
-  )
-}
-
-const SEGMENT = /^[A-Za-z0-9._-]{1,64}$/
-
 /**
  * `segments` are the decoded path segments after `/api/store`. Returns null for anything that
  * is not exactly one allowed method + path pair.
@@ -116,6 +106,3 @@ export function matchStoreRoute(
     idempotent: rule.idempotent === true,
   }
 }
-
-/** The key must look like one we make (a UUID) or a similar short token. */
-export const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{8,128}$/

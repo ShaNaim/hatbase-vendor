@@ -1,8 +1,12 @@
 import type { NextRequest } from 'next/server'
 import { canReveal, type ApiKeyRow } from '@/lib/api-keys'
-import { targets } from '@/lib/session/allowlist'
 import { refreshSession } from '@/lib/session/api'
-import { forwardToApi, type ApiResult } from '@/lib/session/forward'
+import {
+  forwardStaffJson,
+  listKeysRoute,
+  revealKeyRoute,
+  type JsonResult,
+} from '@/lib/session/staff-api'
 import {
   errorBody,
   json,
@@ -28,7 +32,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   const { id } = await params
   let target
   try {
-    target = targets.revealApiKey(id)
+    target = revealKeyRoute(id)
   } catch {
     return json(errorBody('NOT_FOUND', 'No such key.'), 404)
   }
@@ -36,8 +40,8 @@ export async function POST(request: NextRequest, { params }: Params) {
 
   const outcome = await withStaffToken(
     session,
-    async (token): Promise<ApiResult> => {
-      const list = await forwardToApi(targets.listApiKeys(), token, 'test')
+    async (token): Promise<JsonResult> => {
+      const list = await forwardStaffJson(listKeysRoute(), token, 'test')
       if (list.status !== 200) return list
       const keys = (list.body as { data?: ApiKeyRow[] }).data ?? []
       const key = keys.find((k) => k.id === id)
@@ -50,7 +54,7 @@ export async function POST(request: NextRequest, { params }: Params) {
             'Only an active test secret key can be revealed here.',
           ),
         }
-      return forwardToApi(target, token, 'test')
+      return forwardStaffJson(target, token, 'test')
     },
     { refresh: refreshSession },
   )

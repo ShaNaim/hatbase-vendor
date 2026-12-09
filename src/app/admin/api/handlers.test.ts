@@ -4,7 +4,7 @@ import { POST as login } from './login/route'
 import { POST as logout } from './logout/route'
 import { GET as refreshGet } from './refresh/route'
 import { POST as switchEnv } from './env/route'
-import { GET as listKeys } from './api-keys/route'
+import { GET as staffGet } from './[...path]/route'
 import { POST as reveal } from './api-keys/[id]/reveal/route'
 
 const ORIGIN = 'http://localhost:3000'
@@ -336,8 +336,9 @@ describe('api-keys handlers', () => {
 
   it('lists keys with the access token and env header', async () => {
     const calls = mockApi({ 'GET /v1/admin/api-keys': () => ok({ data: keys }) })
-    const res = await listKeys(
+    const res = await staffGet(
       req('/admin/api/api-keys', { method: 'GET', cookies: { hb_at: 'AT', hb_env: 'live' } }),
+      { params: Promise.resolve({ path: ['api-keys'] }) },
     )
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
@@ -391,7 +392,9 @@ describe('api-keys handlers', () => {
   })
 
   it('answers 401 and clears cookies when the session is gone', async () => {
-    const res = await listKeys(req('/admin/api/api-keys', { method: 'GET' }))
+    const res = await staffGet(req('/admin/api/api-keys', { method: 'GET' }), {
+      params: Promise.resolve({ path: ['api-keys'] }),
+    })
     expect(res.status).toBe(401)
   })
 })
