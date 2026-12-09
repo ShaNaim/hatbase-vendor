@@ -503,10 +503,12 @@ test('sign in with a code on WhatsApp', async ({ page }) => {
   await page.goto('/en/account/login')
   await page.getByRole('tab', { name: 'Code on WhatsApp' }).click()
   await page.getByLabel('Phone number').fill(TEST_PHONE as string)
+  const mailbox = `${(TEST_PHONE as string).replace(/\D/g, '')}@whatsapp.devsink.local`
+  // Only a message that arrives after this point: an older one holds an earlier code.
+  const used = await seenMessages(mailbox)
   await page.getByRole('button', { name: 'Send me a code' }).click()
   await expect(page.getByText(/We sent a code to/)).toBeVisible()
-  const mailbox = `${(TEST_PHONE as string).replace(/\D/g, '')}@whatsapp.devsink.local`
-  const code = await mailTo(mailbox, /\b(\d{6})\b/)
+  const code = await mailTo(mailbox, /\b(\d{6})\b/, used)
   expect(code, `no code reached ${TEST_PHONE} in Mailpit`).not.toBeNull()
   await page.getByLabel('Code', { exact: true }).fill(code as string)
   await page.getByLabel('Your name').fill('Code Shopper')
@@ -536,23 +538,11 @@ test('forgot password, then reset with the code from the email', async ({ page }
   expect(code, `no reset email reached ${email} in Mailpit`).not.toBeNull()
   await page.goto('/en/account/reset')
   await page.getByLabel('Code from the email').fill(code as string)
-  await page.getByLabel('Password', { exact: true }).fill(`${PASSWORD} again`)
+  // The same password again, so the other tests can still sign in: the API allows only 3
+  // reset emails per address in 15 minutes, so a second reset to put it back would not fit.
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Change password' }).click()
   await expect(page.getByText('Your password is changed')).toBeVisible()
-  // Put the old password back so the test can run again.
-  await page.goto('/en/account/forgot')
-  await page.getByLabel('Email', { exact: true }).fill(email)
-  await page.getByRole('button', { name: 'Send the link' }).click()
-  // A message newer than the first one: without this the first code is read again and the
-  // password is never put back.
-  const second = await mailTo(email, /Your code:\s*(\S+)/, used)
-  expect(second, `no second reset email reached ${email} in Mailpit`).not.toBeNull()
-  if (second) {
-    await page.goto(`/en/account/reset?token=${encodeURIComponent(second)}`)
-    await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
-    await page.getByRole('button', { name: 'Change password' }).click()
-    await expect(page.getByText('Your password is changed')).toBeVisible()
-  }
 })
 
 test('verify the email with the code from the email', async ({ page }) => {
