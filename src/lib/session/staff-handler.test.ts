@@ -111,8 +111,8 @@ describe('handleStaffRequest', () => {
       'application/json',
     )
     await handleStaffRequest(
-      req(`/admin/api/orders/${id}/confirm`, { method: 'POST', body: '{"x":1}' }),
-      ['orders', id, 'confirm'],
+      req(`/admin/api/media/${id}/complete`, { method: 'POST', body: '{"x":1}' }),
+      ['media', id, 'complete'],
     )
     expect(calls[1]!.init!.body).toBeUndefined()
   })
