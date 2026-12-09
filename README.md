@@ -4,7 +4,7 @@ A storefront and store admin for a fictional Bangladeshi brand (handmade clay, j
 
 See `docs/PLAN.md` for the plan and `API_FEEDBACK.md` for problems found in the API.
 
-**Status: Phase 5 (customer accounts).** Sign in, register, a code on WhatsApp, password reset, email verification, profile, saved addresses, my orders and a wishlist are built, in English and Bengali; a signed-in shopper's cart and checkout go through this site's server so their tokens stay in httpOnly cookies. Phase 4 (cart and checkout): add to cart, the cart with coupons, one-page checkout (cash on delivery with a WhatsApp code, or online payment), the order page, order tracking and cart recovery are built, in English and Bengali. Phase 3 (storefront browsing) is below. The shop is browsable in English and Bengali: home, shop, category, collection, product, search, store pages, policies, contact, with SEO (metadata, canonical and hreflang, JSON-LD, sitemap, robots). Nothing in the admin beyond the start page and Developers.
+**Status: Phase 6, part A (store admin: dashboard, products, categories, collections).** Staff sign in and use a dashboard (today's orders and revenue, a 7 or 30 day summary with a small chart, recent orders, low stock, announcements, plan usage), products (list with filters, editor with options, variants, pictures, stock adjustments, delete, CSV import and export), categories (a tree) and collections (with a product picker). Orders, customers and coupons come in part B. Phase 5 (customer accounts): Sign in, register, a code on WhatsApp, password reset, email verification, profile, saved addresses, my orders and a wishlist are built, in English and Bengali; a signed-in shopper's cart and checkout go through this site's server so their tokens stay in httpOnly cookies. Phase 4 (cart and checkout): add to cart, the cart with coupons, one-page checkout (cash on delivery with a WhatsApp code, or online payment), the order page, order tracking and cart recovery are built, in English and Bengali. Phase 3 (storefront browsing) is below. The shop is browsable in English and Bengali: home, shop, category, collection, product, search, store pages, policies, contact, with SEO (metadata, canonical and hreflang, JSON-LD, sitemap, robots). Nothing in the admin beyond the start page and Developers.
 
 ## Run it
 
@@ -96,9 +96,24 @@ pnpm test-recipient add --whatsapp +8801712345678     # the same for WhatsApp
 
 The API sends a shopper back from a payment page only to a site listed in the publishable key's **allowed origins** (API_FEEDBACK 32). Add `http://localhost:3000` (and `http://localhost:3101` for e2e) to that key in the admin. Without it the test gateway shows a neutral page; the e2e then opens the order itself.
 
-### 9. Later
+### 9. The store admin (Phase 6)
 
-Requesting live mode, and the rest of the admin, come in later phases.
+Sign in at `/admin`. The panel is English only, never indexed, and every page and handler answers `no-store`.
+
+| Route                              | What it does                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/admin`                           | Dashboard. The sales figures follow the plan (`analytics.level`): basic plans see the summary and sales for up to 30 days, advanced plans also see best sellers.               |
+| `/admin/products`, `/new`, `/<id>` | List (search, status, category, low stock, "Load more"), create, and edit: details, Bengali text, categories, SEO, options and variants, pictures, stock, delete.              |
+| `/admin/products/csv`              | Export and import (a trial run first), with the job's status and the rows that failed. Hidden or explained when the plan lacks `data_export.enabled` or `bulk_import.enabled`. |
+| `/admin/categories`                | The category tree: create, edit, move, delete, Bengali names.                                                                                                                  |
+| `/admin/collections`, `/<id>`      | Collections and the product picker.                                                                                                                                            |
+| `/admin/developers`                | API keys, as before.                                                                                                                                                           |
+
+Everything calls the public API as the signed-in person through one handler, `/admin/api/*`, which only forwards the method and path pairs in `src/lib/session/staff-rules.ts`. What the staff member's role may not do is hidden, and the API's refusal is shown politely anyway. Money is typed as taka (`1,250.50`) and sent as integer paisa. Pictures go from the browser straight to storage with the presigned URL the API gives.
+
+### 10. Later
+
+Orders, customers and coupons (part B), settings, billing and requesting live mode come in later parts.
 
 ## Scripts
 
@@ -151,13 +166,25 @@ All optional, so `pnpm build` works with no `.env.local`. Empty counts as unset.
 | `REQUEST_ACCESS_EMAIL`, `REQUEST_ACCESS_PLAN` | script | see `--help`            | Defaults for `pnpm request-access`.                    |
 | `API_URL`                                     | script | unset                   | Only for `pnpm gen:api`.                               |
 
+## Staff e2e (Phase 6)
+
+`e2e/admin.spec.ts` runs against the real local API and its worker, on the rehearsal store in the **test** environment. It needs the owner's sign-in in `.env.local` (git-ignored; see `.env.example`):
+
+```sh
+E2E_STAFF_EMAIL=rehearsal-...@pending.haatbase.local
+E2E_STAFF_PASSWORD=...
+```
+
+Without them every staff test is skipped with a message. No password is known for a store owner who accepted an invite on another machine: ask the API for a reset (`POST /v1/admin/auth/password/forgot`), read the "Reset your password" email in Mailpit and call `POST /v1/admin/auth/password/reset`. The test signs in, creates a product with two variants and one generated picture, publishes it and checks the shop, adjusts stock, creates a category and a collection, exports the CSV, checks 360 px layouts and then deletes what it created. The API allows 5 sign-ins per 15 minutes per email, so the run signs in once and keeps the session in `e2e/.auth/staff.json` (git-ignored). Do not run it in a loop; on a `429`, wait.
+
 ## Layout
 
 - `src/lib/haatbase/`: generated types and small clients. `public.ts` is browser-safe; `store-server.ts`, `admin-server.ts` and `secret.ts` import `server-only`. `secret-client.ts` is the unguarded factory that scripts use.
 - `src/lib/env/`: zod env validation, split into public and server.
+- `src/features/admin/`: the staff client (`client.ts`), query hooks and toasts (`hooks.tsx`, `toast.tsx`), money parsing (`money.ts`), form schemas and body builders (`product-form.ts`, `variant-form.ts`, `stock-form.ts`, `taxonomy-form.ts`), variant, option and image logic (`product-logic.ts`), and the upload sequence (`upload.ts`). `src/components/admin/` has the panel; `nav.ts` there is the list of sections.
 - `src/features/catalog/`: the data layer (cached API calls, error mapping) and the pure helpers (filters, variants, prices, sanitiser, JSON-LD, SEO, sitemap). `e2e/`: Playwright.
 - `src/app/[locale]/`: the storefront, English (`/en`) and Bengali (`/bn`). `src/app/admin/`: the staff panel, English only and not indexed. Its handlers live under `/admin/api/*` so the session cookies can be `Path=/admin`.
-- `src/lib/session/`: server-only sessions for staff **and** shoppers: cookies, `next` and Origin checks, the token runner (`withSessionToken`, with a kit per kind of session), the staff and shopper allow-lists, single-flight token refresh. The shopper's handlers live under `src/app/api/account/*` and `src/app/api/store/*`; `src/features/account/` has the browser side (hint cookie, auth store, account api, schemas).
+- `src/lib/session/`: server-only sessions for staff **and** shoppers: cookies, `next` and Origin checks, the token runner (`withSessionToken`, with a kit per kind of session), the staff rule table (`staff-rules.ts`, one handler for `/admin/api/*`) and the shopper allow-list, single-flight token refresh. The shopper's handlers live under `src/app/api/account/*` and `src/app/api/store/*`; `src/features/account/` has the browser side (hint cookie, auth store, account api, schemas).
 - `scripts/`: `request-access.ts`, `seed-catalog.ts` (data in `scripts/catalog/`), `test-recipient.ts`, `make-images.ts`.
 - `messages/`: translations. A test checks both files have the same keys and placeholders.
 
