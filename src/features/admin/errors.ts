@@ -89,6 +89,12 @@ export function describeError(error: unknown): Problem {
         body: 'Enter a smaller amount.',
         kind: 'conflict',
       }
+    case 'SCOPE_ESCALATION':
+      return {
+        title: 'You can only give a role permissions you have yourself.',
+        body: 'Untick the ones you do not hold, or ask the owner to make the change.',
+        kind: 'permission',
+      }
     case 'NETWORK_ERROR':
       return {
         title: 'Could not reach the platform.',

@@ -3,6 +3,8 @@ import type {
   EmailTemplate,
   NotificationSetting,
   PageRow,
+  RoleRow,
+  StaffMember,
   ShippingRateRow,
   ShippingZone,
   StoreSettings,
@@ -163,3 +165,26 @@ export const recipient = (over: Partial<TestRecipient> = {}): TestRecipient => (
   ...over,
 })
 export const RECIPIENT_ID = '77777777-7777-4777-8777-777777777777'
+
+export const memberRow = (over: Partial<StaffMember> = {}): StaffMember => ({
+  id: '88888888-8888-4888-8888-888888888881',
+  staffUserId: 'other',
+  email: 'helper@example.com',
+  name: 'Helper',
+  status: 'active',
+  role: { key: 'staff', name: 'Staff' },
+  lastLoginAt: null,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  ...over,
+})
+
+export const roleRow = (over: Partial<RoleRow> = {}): RoleRow => ({
+  id: '99999999-9999-4999-8999-999999999991',
+  key: 'shop-helper',
+  name: 'Shop helper',
+  permissions: ['orders:read'],
+  isSystem: false,
+  memberCount: 0,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  ...over,
+})

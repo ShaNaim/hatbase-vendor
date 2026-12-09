@@ -12,7 +12,9 @@ import type {
   NotificationSetting,
   Page,
   PageRow,
+  RoleRow,
   ShippingZone,
+  StaffMember,
   StoreSettings,
   TestRecipient,
   WhatsappAccount,
@@ -129,5 +131,21 @@ export function useTestRecipients() {
     queryKey: key('settings', 'test-recipients'),
     queryFn: async () =>
       (await staff.get<{ data: TestRecipient[] }>('notifications/test-recipients')).data,
+  })
+}
+
+export function useStaffMembers() {
+  const key = useKey()
+  return useQuery({
+    queryKey: key('settings', 'staff'),
+    queryFn: async () => (await staff.get<{ data: StaffMember[] }>('staff')).data,
+  })
+}
+
+export function useRoles() {
+  const key = useKey()
+  return useQuery({
+    queryKey: key('settings', 'roles'),
+    queryFn: async () => (await staff.get<{ data: RoleRow[] }>('roles')).data,
   })
 }

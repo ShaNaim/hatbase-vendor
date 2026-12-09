@@ -6,6 +6,7 @@ import { mockStaffApi, renderAdmin } from '@/test/admin-utils'
 import { router } from '@/test/nav-mock'
 import {
   emailTemplate,
+  memberRow,
   notificationSettings,
   PAGE_ID,
   pageRow,
@@ -13,6 +14,7 @@ import {
   rateRow,
   RECIPIENT_ID,
   recipient,
+  roleRow,
   settingsMe,
   storeSettings,
   ZONE_ID,
@@ -25,7 +27,9 @@ import { NotificationsView } from './notifications-settings'
 import { PaymentsView } from './payments-settings'
 import { ShippingView } from './shipping-settings'
 import { TestRecipientsView } from './test-recipients'
+import { RolesView } from './roles-settings'
 import { SettingsFrame } from './settings-frame'
+import { StaffView } from './staff-settings'
 import { StoreSettingsView } from './store-settings'
 
 vi.mock('next/navigation', async () => (await import('@/test/nav-mock')).navigationMock())
@@ -689,5 +693,204 @@ describe('TestRecipientsView', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove recipient' }),
     )
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+  })
+})
+
+describe('StaffView', () => {
+  const owner = memberRow({
+    id: '88888888-8888-4888-8888-888888888880',
+    staffUserId: 's',
+    email: 'o@x.example',
+    name: 'Owner',
+    role: { key: 'owner', name: 'Owner' },
+  })
+  const helper = memberRow()
+  const invited = memberRow({
+    id: '88888888-8888-4888-8888-888888888882',
+    email: 'new@example.com',
+    status: 'invited',
+  })
+  const roles = [
+    roleRow({ key: 'owner', name: 'Owner', isSystem: true }),
+    roleRow({ key: 'staff', name: 'Staff', isSystem: true }),
+    roleRow(),
+  ]
+  const routes = () => ({
+    ...settingsMe(),
+    'GET /admin/api/staff': () => ({ body: { data: [owner, helper, invited] } }),
+    'GET /admin/api/roles': () => ({ body: { data: roles } }),
+  })
+
+  it('offers no change or removal for the owner or yourself, and does for others', async () => {
+    mockStaffApi(routes())
+    renderAdmin(<StaffView />)
+    const rows = await screen.findAllByTestId('member')
+    expect(rows).toHaveLength(3)
+    expect(within(rows[0]!).getByText('(you)')).toBeInTheDocument()
+    expect(within(rows[0]!).queryByRole('button')).toBeNull()
+    expect(
+      within(rows[1]!).getByRole('button', { name: 'Remove helper@example.com' }),
+    ).toBeInTheDocument()
+    expect(within(rows[1]!).queryByRole('button', { name: /Resend/ })).toBeNull()
+    expect(
+      within(rows[2]!).getByRole('button', { name: 'Resend the invitation to new@example.com' }),
+    ).toBeInTheDocument()
+  })
+
+  it('invites with a role and never lists the owner role', async () => {
+    const calls = mockStaffApi({
+      ...routes(),
+      'POST /admin/api/staff/invites': () => ({ status: 201, body: { data: invited } }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<StaffView />)
+    await user.click(await screen.findByRole('button', { name: 'Invite someone' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('option', { name: 'Owner' })).toBeNull()
+    await user.type(within(dialog).getByLabelText(/^Email/), 'new@example.com')
+    await user.selectOptions(within(dialog).getByLabelText(/^Role/), 'shop-helper')
+    await user.click(within(dialog).getByRole('button', { name: 'Send invitation' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      email: 'new@example.com',
+      roleKey: 'shop-helper',
+    })
+  })
+
+  it('changes a role, resends an invite and removes a member after asking', async () => {
+    const calls = mockStaffApi({
+      ...routes(),
+      [`PATCH /admin/api/staff/${helper.id}`]: () => ({
+        body: { data: { ...helper, role: { key: 'shop-helper', name: 'Shop helper' } } },
+      }),
+      [`POST /admin/api/staff/${invited.id}/resend-invite`]: () => ({
+        status: 202,
+        body: { ok: true },
+      }),
+      [`DELETE /admin/api/staff/${helper.id}`]: () => ({ status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<StaffView />)
+    await user.click(
+      await screen.findByRole('button', { name: 'Change the role of helper@example.com' }),
+    )
+    let dialog = await screen.findByRole('dialog')
+    await user.selectOptions(within(dialog).getByLabelText('Role'), 'shop-helper')
+    await user.click(within(dialog).getByRole('button', { name: 'Save role' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ roleKey: 'shop-helper' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(
+      screen.getByRole('button', { name: 'Resend the invitation to new@example.com' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.path.endsWith('/resend-invite'))).toBe(true))
+    await user.click(screen.getByRole('button', { name: 'Remove helper@example.com' }))
+    dialog = await screen.findByRole('dialog')
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: 'Remove member' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+  })
+})
+
+describe('RolesView', () => {
+  const roles = [
+    roleRow({ key: 'owner', name: 'Owner', isSystem: true, permissions: ['store:read'] }),
+    roleRow(),
+  ]
+  const routes = () => ({
+    ...settingsMe(),
+    'GET /admin/api/roles': () => ({ body: { data: roles } }),
+  })
+  const flags = { 'roles.custom.enabled': true }
+
+  it('lists roles with their permissions; built-in ones have no edit or delete', async () => {
+    mockStaffApi(routes(), flags)
+    renderAdmin(<RolesView />)
+    const items = await screen.findAllByTestId('role')
+    expect(within(items[0]!).getByText('Built in')).toBeInTheDocument()
+    expect(within(items[0]!).queryByRole('button')).toBeNull()
+    expect(
+      within(items[1]!).getByRole('button', { name: 'Edit role Shop helper' }),
+    ).toBeInTheDocument()
+  })
+
+  it('creates a role from ticked permissions, with a key suggested from the name', async () => {
+    const calls = mockStaffApi(
+      { ...routes(), 'POST /admin/api/roles': () => ({ status: 201, body: { data: roleRow() } }) },
+      flags,
+    )
+    const user = userEvent.setup()
+    renderAdmin(<RolesView />)
+    await user.click(await screen.findByRole('button', { name: 'New role' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Create role' }))
+    expect(await within(dialog).findByText('Choose at least one permission.')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Packer')
+    expect(within(dialog).getByLabelText(/^Key/)).toHaveValue('packer')
+    const boxes = within(dialog).getAllByRole('checkbox')
+    await user.click(
+      boxes.find(
+        (b) =>
+          b.closest('li')?.textContent?.startsWith('Orders') &&
+          b.closest('label')?.textContent === 'View',
+      )!,
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Create role' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      key: 'packer',
+      name: 'Packer',
+      permissions: ['orders:read'],
+    })
+  })
+
+  it('shows a clear message for SCOPE_ESCALATION and disables permissions you do not hold', async () => {
+    mockStaffApi(
+      {
+        ...settingsMe(['staff:read', 'staff:write', 'orders:read']),
+        'GET /admin/api/roles': () => ({ body: { data: roles } }),
+        [`PATCH /admin/api/roles/${roles[1]!.id}`]: () => ({
+          status: 403,
+          body: { error: { code: 'SCOPE_ESCALATION', message: 'no' } },
+        }),
+      },
+      flags,
+    )
+    const user = userEvent.setup()
+    renderAdmin(<RolesView />)
+    await user.click(await screen.findByRole('button', { name: 'Edit role Shop helper' }))
+    const dialog = await screen.findByRole('dialog')
+    const row = (label: string) =>
+      within(dialog)
+        .getAllByRole('listitem')
+        .find((li) => li.textContent?.startsWith(label))!
+    expect(within(row('Products')).getAllByRole('checkbox')[0]).toBeDisabled()
+    expect(within(row('Orders')).getAllByRole('checkbox')[0]).toBeEnabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Save role' }))
+    expect(
+      await screen.findByText(/You can only give a role permissions you have yourself/),
+    ).toBeInTheDocument()
+  })
+
+  it('deletes a custom role after asking, and says custom roles are not in a plan that lacks them', async () => {
+    const calls = mockStaffApi(
+      { ...routes(), [`DELETE /admin/api/roles/${roles[1]!.id}`]: () => ({ status: 204 }) },
+      flags,
+    )
+    const user = userEvent.setup()
+    const view = renderAdmin(<RolesView />)
+    await user.click(await screen.findByRole('button', { name: 'Delete role Shop helper' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete role' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
+    view.unmount()
+    mockStaffApi(routes(), { 'roles.custom.enabled': false })
+    renderAdmin(<RolesView />)
+    expect(await screen.findByText(/Custom roles are not part of your plan/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New role' })).toBeNull()
   })
 })
