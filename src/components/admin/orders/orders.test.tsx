@@ -9,7 +9,7 @@ import { StatusPanel } from './status-panel'
 import { jsonResponse, mockStaffApi, renderAdmin } from '@/test/admin-utils'
 import { ORDER_ID, meRoute, orderDetail, orderRow } from '@/test/order-fixtures'
 
-vi.mock('next/navigation', async () => (await import('@/test/admin-utils')).navigationMock())
+vi.mock('next/navigation', async () => (await import('@/test/nav-mock')).navigationMock())
 vi.mock('@/lib/navigate', () => ({ navigate: vi.fn(), reload: vi.fn() }))
 
 beforeEach(() => sessionStorage.clear())
