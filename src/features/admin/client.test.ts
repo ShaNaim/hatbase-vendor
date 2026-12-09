@@ -110,6 +110,10 @@ describe('describeError', () => {
     const p = describeError(err(402, 'PLAN_LIMIT_REACHED', { key: 'images.per_product.max' }))
     expect(p.kind).toBe('plan_limit')
     expect(p.title).toContain('images per product')
+    expect(
+      describeError(err(402, 'PLAN_LIMIT_REACHED', { key: 'products.max', limit: 10, usage: 10 }))
+        .title,
+    ).toBe("Your plan's limit for products (10) is reached.")
   })
   it('finds a limit key in the message when details lack it', () => {
     expect(

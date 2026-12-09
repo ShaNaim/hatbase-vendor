@@ -52,8 +52,12 @@ export function describeError(error: unknown): Problem {
     case 'PLAN_LIMIT_REACHED': {
       const key = limitKey(error)
       const name = key ? (LIMIT_NAMES[key] ?? key) : undefined
+      const d = error.details as { limit?: unknown } | undefined
+      const limit = typeof d?.limit === 'number' && d.limit >= 0 ? ` (${d.limit})` : ''
       return {
-        title: name ? `Your plan's limit for ${name} is reached.` : "Your plan's limit is reached.",
+        title: name
+          ? `Your plan's limit for ${name}${limit} is reached.`
+          : "Your plan's limit is reached.",
         body: 'Remove something you no longer need, or move to a bigger plan, then try again.',
         kind: 'plan_limit',
       }
