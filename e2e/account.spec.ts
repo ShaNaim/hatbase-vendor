@@ -457,18 +457,38 @@ test('a signed-out shopper sent to sign-in from a heart comes back to the produc
 
 // ---- needs a verified test recipient (API_FEEDBACK 40) ------------------------------------
 
-async function mailTo(address: string, pattern: RegExp): Promise<string | null> {
+/** Ids of the messages to `address` that are already in Mailpit, so a new code can be told apart. */
+async function seenMessages(address: string): Promise<Set<string>> {
+  const found = (await (
+    await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}&limit=50`)
+  ).json()) as { messages?: { ID: string }[] }
+  return new Set((found.messages ?? []).map((m) => m.ID))
+}
+
+/**
+ * The first code found in a message to `address`, newest first. Messages whose id is in `used`
+ * are skipped, and the id of the message a code comes from is added to it, so a second call
+ * waits for a NEWER message instead of reading the first one again.
+ */
+async function mailTo(
+  address: string,
+  pattern: RegExp,
+  used: Set<string> = new Set(),
+): Promise<string | null> {
   for (let i = 0; i < 30; i++) {
     const found = (await (
-      await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}&limit=1`)
+      await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}&limit=10`)
     ).json()) as { messages?: { ID: string }[] }
-    const id = found.messages?.[0]?.ID
-    if (id) {
-      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${id}`)).json()) as {
+    for (const { ID } of found.messages ?? []) {
+      if (used.has(ID)) continue
+      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${ID}`)).json()) as {
         Text: string
       }
       const hit = pattern.exec(msg.Text)?.[1]
-      if (hit) return hit
+      if (hit) {
+        used.add(ID)
+        return hit
+      }
     }
     await new Promise((r) => setTimeout(r, 1000))
   }
@@ -506,12 +526,13 @@ test('forgot password, then reset with the code from the email', async ({ page }
     data: { email, password: PASSWORD, name: 'Reset Shopper' },
   })
   await api.dispose()
+  const used = await seenMessages(email)
   await page.goto('/en/account/forgot')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByRole('button', { name: 'Send the link' }).click()
   await expect(page.getByText(/we have sent it a link/)).toBeVisible()
   // The rehearsal key has no allowed origins, so the email carries a code, not a link (API_FEEDBACK 42).
-  const code = await mailTo(email, /Your code:\s*(\S+)/)
+  const code = await mailTo(email, /Your code:\s*(\S+)/, used)
   expect(code, `no reset email reached ${email} in Mailpit`).not.toBeNull()
   await page.goto('/en/account/reset')
   await page.getByLabel('Code from the email').fill(code as string)
@@ -522,8 +543,11 @@ test('forgot password, then reset with the code from the email', async ({ page }
   await page.goto('/en/account/forgot')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByRole('button', { name: 'Send the link' }).click()
-  const second = await mailTo(email, /Your code:\s*(\S+)/)
-  if (second && second !== code) {
+  // A message newer than the first one: without this the first code is read again and the
+  // password is never put back.
+  const second = await mailTo(email, /Your code:\s*(\S+)/, used)
+  expect(second, `no second reset email reached ${email} in Mailpit`).not.toBeNull()
+  if (second) {
     await page.goto(`/en/account/reset?token=${encodeURIComponent(second)}`)
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
     await page.getByRole('button', { name: 'Change password' }).click()
