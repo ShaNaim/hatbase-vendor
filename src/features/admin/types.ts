@@ -50,6 +50,23 @@ export type MediaRow = Row<Answer<'/v1/admin/media', 'get'>['data']>
 export type MediaUpload = Data<Answer<'/v1/admin/media/uploads', 'post', 201>>
 export type DataJob = Data<Answer<'/v1/admin/data-jobs/{id}', 'get'>>
 export type OrderRow = Row<Answer<'/v1/admin/orders', 'get'>['data']>
+export type OrderDetail = Data<Answer<'/v1/admin/orders/{id}', 'get'>>
+export type OrderStatus = OrderDetail['status']
+export type PaymentStatus = OrderDetail['paymentStatus']
+export type ConfirmationStatus = OrderDetail['confirmationStatus']
+export type OrderEvent = Row<Data<Answer<'/v1/admin/orders/{id}/events', 'get'>>>
+export type OrderPayment = OrderDetail['payments'][number]
+export type OrderRefund = OrderDetail['refunds'][number]
+export type OrderShipment = OrderDetail['shipments'][number]
+export type ShipmentStatus = OrderShipment['status']
+export type ManualOrderBody = Input<'/v1/admin/orders', 'post'>
+export type CustomerRow = Row<Answer<'/v1/admin/customers', 'get'>['data']>
+export type CustomerDetail = Data<Answer<'/v1/admin/customers/{id}', 'get'>>
+export type CustomerPatch = Input<'/v1/admin/customers/{id}', 'patch'>
+export type CouponRow = Row<Answer<'/v1/admin/coupons', 'get'>['data']>
+export type CouponBody = Input<'/v1/admin/coupons', 'post'>
+export type ShippingZone = Row<Answer<'/v1/admin/shipping-zones', 'get'>['data']>
+export type ShippingRateRow = ShippingZone['rates'][number]
 
 export type StockAdjust = Input<'/v1/admin/inventory/adjust', 'post'>
 export type StockResult = Data<Answer<'/v1/admin/inventory/adjust', 'post'>>
@@ -68,6 +85,7 @@ export type Permission =
   | 'customers:write'
   | 'coupons:read'
   | 'coupons:write'
+  | 'shipping:read'
   | 'analytics:read'
   | 'billing:read'
   | 'api_keys:read'
