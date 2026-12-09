@@ -16,6 +16,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/admin/collections', label: 'Collections', permission: 'categories:read' },
   { href: '/admin/customers', label: 'Customers', permission: 'customers:read' },
   { href: '/admin/coupons', label: 'Coupons', permission: 'coupons:read' },
+  // Every role may open it: the section list inside leaves out what the role cannot read.
+  { href: '/admin/settings', label: 'Settings' },
   { href: '/admin/developers', label: 'Developers', permission: 'api_keys:read' },
 ]
 

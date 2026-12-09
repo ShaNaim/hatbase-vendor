@@ -68,24 +68,72 @@ export type CouponBody = Input<'/v1/admin/coupons', 'post'>
 export type ShippingZone = Row<Answer<'/v1/admin/shipping-zones', 'get'>['data']>
 export type ShippingRateRow = ShippingZone['rates'][number]
 
+export type StoreSettings = Data<Answer<'/v1/admin/store', 'get'>>
+export type StorePatch = Input<'/v1/admin/store', 'patch'>
+export type PageRow = Row<Answer<'/v1/admin/pages', 'get'>['data']>
+export type PageBody = Input<'/v1/admin/pages', 'post'>
+export type ShippingZoneBody = Input<'/v1/admin/shipping-zones', 'post'>
+export type ShippingRateBody = Input<'/v1/admin/shipping-zones/{id}/rates', 'post'>
+export type Gateway = Row<Data<Answer<'/v1/admin/payments/gateways', 'get'>>>
+export type NotificationSetting = Row<Data<Answer<'/v1/admin/notifications/settings', 'get'>>>
+export type TestRecipient = Row<Data<Answer<'/v1/admin/notifications/test-recipients', 'get'>>>
+export type EmailSettings = Data<Answer<'/v1/admin/email/settings', 'get'>>
+export type EmailTemplate = Row<Data<Answer<'/v1/admin/email/templates', 'get'>>>
+export type WhatsappAccount = Data<Answer<'/v1/admin/whatsapp/account', 'get'>>
+export type WhatsappTemplate = Row<Data<Answer<'/v1/admin/whatsapp/templates', 'get'>>>
+export type StaffMember = Row<Data<Answer<'/v1/admin/staff', 'get'>>>
+export type RoleRow = Row<Data<Answer<'/v1/admin/roles', 'get'>>>
+
 export type StockAdjust = Input<'/v1/admin/inventory/adjust', 'post'>
 export type StockResult = Data<Answer<'/v1/admin/inventory/adjust', 'post'>>
 
-/** Permission keys the API puts in `auth/me` (read from a live answer). */
-export type Permission =
-  | 'products:read'
-  | 'products:write'
-  | 'categories:read'
-  | 'categories:write'
-  | 'media:read'
-  | 'media:write'
-  | 'orders:read'
-  | 'orders:write'
-  | 'customers:read'
-  | 'customers:write'
-  | 'coupons:read'
-  | 'coupons:write'
-  | 'shipping:read'
-  | 'analytics:read'
-  | 'billing:read'
-  | 'api_keys:read'
+/**
+ * Every permission the API knows, in the order its role body lists them. There is no endpoint
+ * for this list (API_FEEDBACK 62); the type check below keeps it equal to the API's own enum.
+ */
+export const PERMISSIONS = [
+  'store:read',
+  'store:write',
+  'products:read',
+  'products:write',
+  'categories:read',
+  'categories:write',
+  'media:read',
+  'media:write',
+  'customers:read',
+  'customers:write',
+  'orders:read',
+  'orders:write',
+  'coupons:read',
+  'coupons:write',
+  'shipping:read',
+  'shipping:write',
+  'reviews:read',
+  'reviews:write',
+  'notifications:read',
+  'notifications:write',
+  'webhooks:read',
+  'webhooks:write',
+  'api_keys:read',
+  'api_keys:write',
+  'staff:read',
+  'staff:write',
+  'billing:read',
+  'billing:write',
+  'analytics:read',
+  'analytics:write',
+  'audit:read',
+  'audit:write',
+] as const
+
+/** Permission keys the API puts in `auth/me`. */
+export type Permission = (typeof PERMISSIONS)[number]
+
+/** Fails the type check when this list and the API's enum drift apart, in either direction. */
+type ApiPermission = Input<'/v1/admin/roles', 'post'>['permissions'][number]
+export type PermissionsMatchTheApi = [Permission] extends [ApiPermission]
+  ? [ApiPermission] extends [Permission]
+    ? true
+    : never
+  : never
+export const permissionsMatchTheApi: PermissionsMatchTheApi = true
