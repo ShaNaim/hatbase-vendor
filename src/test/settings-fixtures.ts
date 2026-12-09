@@ -1,5 +1,5 @@
 import { me } from './admin-utils'
-import type { PageRow, StoreSettings } from '@/features/admin/types'
+import type { PageRow, ShippingRateRow, ShippingZone, StoreSettings } from '@/features/admin/types'
 
 export const ALL_SETTINGS_PERMISSIONS = [
   'store:read',
@@ -71,5 +71,37 @@ export const pageRow = (over: Partial<PageRow> = {}): PageRow => ({
   sort: 0,
   createdAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-02T00:00:00.000Z',
+  ...over,
+})
+
+export const ZONE_ID = '55555555-5555-4555-8555-555555555555'
+export const RATE_ID = '66666666-6666-4666-8666-666666666666'
+
+export const rateRow = (over: Partial<ShippingRateRow> = {}): ShippingRateRow => ({
+  id: RATE_ID,
+  zoneId: ZONE_ID,
+  name: 'Standard',
+  type: 'flat',
+  amount: 8000,
+  minWeightG: null,
+  maxWeightG: null,
+  freeOverSubtotal: null,
+  estimatedDaysMin: null,
+  estimatedDaysMax: null,
+  codAllowed: true,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  ...over,
+})
+
+export const zoneRow = (over: Partial<ShippingZone> = {}): ShippingZone => ({
+  id: ZONE_ID,
+  name: 'Inside Dhaka',
+  countries: ['BD'],
+  regions: ['district:dhaka'],
+  sort: 0,
+  rates: [rateRow()],
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
   ...over,
 })

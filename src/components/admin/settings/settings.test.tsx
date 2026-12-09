@@ -4,10 +4,20 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockStaffApi, renderAdmin } from '@/test/admin-utils'
 import { router } from '@/test/nav-mock'
-import { PAGE_ID, pageRow, settingsMe, storeSettings } from '@/test/settings-fixtures'
+import {
+  PAGE_ID,
+  pageRow,
+  RATE_ID,
+  rateRow,
+  settingsMe,
+  storeSettings,
+  ZONE_ID,
+  zoneRow,
+} from '@/test/settings-fixtures'
 import { BrandingView } from './branding-settings'
 import { PageCreate, PagesList } from './pages-settings'
 import { PoliciesView } from './policies-settings'
+import { ShippingView } from './shipping-settings'
 import { SettingsFrame } from './settings-frame'
 import { StoreSettingsView } from './store-settings'
 
@@ -271,5 +281,97 @@ describe('Pages', () => {
     expect(await screen.findByText('Enter a title.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText(/^Title \*/)).toHaveFocus())
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+})
+
+describe('ShippingView', () => {
+  const zones = () => ({
+    'GET /admin/api/shipping-zones': () => ({
+      body: { data: [zoneRow()], pageInfo: { nextCursor: null, hasMore: false } },
+    }),
+  })
+
+  it('shows zones with their regions and rates in words', async () => {
+    mockStaffApi({ ...settingsMe(), ...zones() })
+    renderAdmin(<ShippingView />)
+    const zone = await screen.findByTestId('zone')
+    expect(within(zone).getByText('Inside Dhaka')).toBeInTheDocument()
+    expect(within(zone).getByText('Dhaka')).toBeInTheDocument()
+    expect(within(zone).getByText(/^Flat ৳/)).toBeInTheDocument()
+  })
+
+  it('adds a weight rate with the price sent as paisa', async () => {
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      ...zones(),
+      [`POST /admin/api/shipping-zones/${ZONE_ID}/rates`]: () => ({
+        status: 201,
+        body: { data: rateRow({ name: 'Heavy' }) },
+      }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<ShippingView />)
+    await user.click(await screen.findByRole('button', { name: 'Add a rate to Inside Dhaka' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Heavy')
+    await user.selectOptions(within(dialog).getByLabelText('Kind of rate'), 'weight')
+    await user.type(within(dialog).getByLabelText(/^Price/), '150.5')
+    await user.type(within(dialog).getByLabelText('Largest weight (grams)'), '2000')
+    await user.click(within(dialog).getByRole('button', { name: 'Add rate' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      name: 'Heavy',
+      type: 'weight',
+      amount: 15050,
+      minWeightG: 0,
+      maxWeightG: 2000,
+      freeOverSubtotal: null,
+      estimatedDaysMin: null,
+      estimatedDaysMax: null,
+      codAllowed: true,
+    })
+  })
+
+  it('creates a zone with chosen districts, and deletes a zone and a rate after asking', async () => {
+    const calls = mockStaffApi({
+      ...settingsMe(),
+      ...zones(),
+      'POST /admin/api/shipping-zones': () => ({ status: 201, body: { data: zoneRow() } }),
+      [`DELETE /admin/api/shipping-zones/${ZONE_ID}`]: () => ({ status: 204 }),
+      [`DELETE /admin/api/shipping-rates/${RATE_ID}`]: () => ({ status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<ShippingView />)
+    await user.click(await screen.findByRole('button', { name: 'New zone' }))
+    let dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText(/^Name/), 'Hills')
+    await user.click(within(dialog).getByLabelText('Bandarban'))
+    await user.click(within(dialog).getByRole('button', { name: 'Create zone' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      name: 'Hills',
+      countries: ['BD'],
+      regions: ['district:bandarban'],
+      sort: 0,
+    })
+
+    await user.click(await screen.findByRole('button', { name: 'Delete rate Standard' }))
+    dialog = await screen.findByRole('dialog')
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(within(dialog).getByRole('button', { name: 'Delete rate' }))
+    await waitFor(() => expect(calls.some((c) => c.path.includes('/shipping-rates/'))).toBe(true))
+    await user.click(await screen.findByRole('button', { name: 'Delete zone Inside Dhaka' }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete zone' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.path.includes('/shipping-zones/'))).toBe(true))
+  })
+
+  it('shows no buttons to a role that cannot write shipping', async () => {
+    mockStaffApi({ ...settingsMe(['shipping:read']), ...zones() })
+    renderAdmin(<ShippingView />)
+    await screen.findByTestId('zone')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'New zone' })).toBeNull())
+    expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull()
   })
 })
