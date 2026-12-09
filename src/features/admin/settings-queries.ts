@@ -3,7 +3,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { staff } from './client'
 import { useKey } from './hooks'
-import type { MediaRow, Page, PageRow, ShippingZone, StoreSettings } from './types'
+import type { Gateway, MediaRow, Page, PageRow, ShippingZone, StoreSettings } from './types'
 
 /** The store's own settings: the one answer the store, branding and policies sections share. */
 export function useStoreSettings() {
@@ -47,5 +47,13 @@ export function useShippingZones() {
   return useQuery({
     queryKey: key('settings', 'shipping'),
     queryFn: async () => (await staff.get<{ data: ShippingZone[] }>('shipping-zones')).data,
+  })
+}
+
+export function useGateways() {
+  const key = useKey()
+  return useQuery({
+    queryKey: key('settings', 'gateways'),
+    queryFn: async () => (await staff.get<{ data: Gateway[] }>('payments/gateways')).data,
   })
 }

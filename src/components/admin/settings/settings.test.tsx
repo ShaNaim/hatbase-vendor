@@ -17,6 +17,7 @@ import {
 import { BrandingView } from './branding-settings'
 import { PageCreate, PagesList } from './pages-settings'
 import { PoliciesView } from './policies-settings'
+import { PaymentsView } from './payments-settings'
 import { ShippingView } from './shipping-settings'
 import { SettingsFrame } from './settings-frame'
 import { StoreSettingsView } from './store-settings'
@@ -373,5 +374,68 @@ describe('ShippingView', () => {
     await screen.findByTestId('zone')
     await waitFor(() => expect(screen.queryByRole('button', { name: 'New zone' })).toBeNull())
     expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull()
+  })
+})
+
+describe('PaymentsView', () => {
+  const gateway = {
+    provider: 'sslcommerz',
+    env: 'live',
+    sandbox: true,
+    status: 'active',
+    credentials: { storeId: 'te****23', storePassword: '****' },
+    createdAt: 'x',
+    updatedAt: 'x',
+  }
+  const base = () => ({
+    ...settingsMe(),
+    'GET /admin/api/store': () => ({ body: { data: storeSettings() } }),
+  })
+
+  it('says the test gateway is always used in test mode and offers no credentials form', async () => {
+    mockStaffApi({ ...base(), 'GET /admin/api/payments/gateways': () => ({ body: { data: [] } }) })
+    renderAdmin(<PaymentsView />, 'test')
+    expect(await screen.findByText(/always uses its own test gateway/)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Store password/)).toBeNull()
+  })
+
+  it('in live mode shows masked values and saves new credentials without keeping the password', async () => {
+    const calls = mockStaffApi({
+      ...base(),
+      'GET /admin/api/payments/gateways': () => ({ body: { data: [gateway] } }),
+      'PUT /admin/api/payments/gateways/sslcommerz': () => ({ body: { data: gateway } }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<PaymentsView />, 'live')
+    expect(await screen.findByText('te****23')).toBeInTheDocument()
+    const pw = screen.getByLabelText(/Store password/)
+    expect(pw).toHaveAttribute('type', 'password')
+    expect(pw).toHaveValue('')
+    await user.type(screen.getByLabelText(/Store ID/), 'fake-id')
+    await user.type(pw, 'fake-pass')
+    await user.click(screen.getByRole('button', { name: 'Save SSLCommerz' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true))
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      credentials: { storeId: 'fake-id', storePassword: 'fake-pass' },
+      sandbox: true,
+      status: 'active',
+    })
+    await waitFor(() => expect(screen.getByLabelText(/Store password/)).toHaveValue(''))
+  })
+
+  it('removes SSLCommerz only after confirming', async () => {
+    const calls = mockStaffApi({
+      ...base(),
+      'GET /admin/api/payments/gateways': () => ({ body: { data: [gateway] } }),
+      'DELETE /admin/api/payments/gateways/sslcommerz': () => ({ status: 204 }),
+    })
+    const user = userEvent.setup()
+    renderAdmin(<PaymentsView />, 'live')
+    await user.click(await screen.findByRole('button', { name: 'Remove SSLCommerz' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove SSLCommerz' }),
+    )
+    await waitFor(() => expect(calls.some((c) => c.method === 'DELETE')).toBe(true))
   })
 })
