@@ -45,8 +45,16 @@ describe('matchStaffRoute', () => {
       ['POST', ['coupons']],
       ['PATCH', ['coupons', id]],
       ['DELETE', ['coupons', id]],
+      ['GET', ['coupons', id]],
+      ['GET', ['shipping-zones']],
     ]
     for (const [m, p] of calls) expect(route(m, p), `${m} ${p.join('/')}`).not.toBeNull()
+  })
+
+  it('lets the manual order read shipping zones but never change them', () => {
+    expect(route('POST', ['shipping-zones'])).toBeNull()
+    expect(route('PATCH', ['shipping-zones', id])).toBeNull()
+    expect(route('DELETE', ['shipping-zones', id])).toBeNull()
   })
 
   it('marks streams, bodies and idempotency per rule', () => {

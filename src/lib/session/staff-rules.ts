@@ -171,6 +171,9 @@ export const STAFF_RULES: readonly StaffRule[] = [
   { method: 'POST', parts: ['orders', ':id', 'refunds', ':id', 'retry'] },
   { method: 'GET', parts: ['orders', ':id', 'invoice.pdf'], stream: true },
 
+  // Shipping rates, read only: the manual order picks one (`shipping:read`)
+  { method: 'GET', parts: ['shipping-zones'] },
+
   // Customers (part B)
   {
     method: 'GET',
