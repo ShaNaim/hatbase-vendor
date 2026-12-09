@@ -62,7 +62,10 @@ describe('matchStaffRoute', () => {
     expect(route('POST', ['orders'])).toMatchObject({ body: true, idempotent: true })
     expect(route('POST', ['orders', id, 'refunds'])?.idempotent).toBe(true)
     // Confirm takes a (possibly empty) JSON object: the API refuses a call with no body.
-    expect(route('POST', ['orders', id, 'confirm'])).toMatchObject({ body: true, idempotent: false })
+    expect(route('POST', ['orders', id, 'confirm'])).toMatchObject({
+      body: true,
+      idempotent: false,
+    })
     expect(route('PATCH', ['products', id])).toMatchObject({ body: true, idempotent: false })
     expect(route('GET', ['products'])).toMatchObject({ body: false, stream: false })
   })

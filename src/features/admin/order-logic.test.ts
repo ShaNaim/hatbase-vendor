@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ORDER_TRANSITIONS,
+  eventTitle,
   canAddShipment,
   canRetryRefund,
   dayEnd,
@@ -218,5 +219,27 @@ describe('date filters', () => {
     expect(dayEnd('2026-12-09')).toBe('2026-12-09T23:59:59.999+06:00')
     expect(dayStart('09/12/2026')).toBeUndefined()
     expect(dayEnd('')).toBeUndefined()
+  })
+})
+
+describe('eventTitle', () => {
+  it('shows the move for a status change and words for the rest', () => {
+    expect(
+      eventTitle({ type: 'status_changed', fromStatus: 'pending', toStatus: 'confirmed' }),
+    ).toBe('Pending → Confirmed')
+    expect(eventTitle({ type: 'status_changed', fromStatus: null, toStatus: 'pending' })).toBe(
+      'Pending',
+    )
+    expect(eventTitle({ type: 'refund_created', fromStatus: null, toStatus: null })).toBe(
+      'Refund started',
+    )
+    expect(eventTitle({ type: 'payment_collected', fromStatus: null, toStatus: null })).toBe(
+      'Cash collected',
+    )
+  })
+  it('falls back to readable words for a type it does not know', () => {
+    expect(eventTitle({ type: 'courier_called', fromStatus: null, toStatus: null })).toBe(
+      'Courier called',
+    )
   })
 })

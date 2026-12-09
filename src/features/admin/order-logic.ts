@@ -330,3 +330,31 @@ export function dayStart(date: string): string | undefined {
 export function dayEnd(date: string): string | undefined {
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T23:59:59.999+06:00` : undefined
 }
+
+// ----- Timeline -----
+
+/** Event types the API writes (read from its source: the spec only says "string"). */
+const EVENT_TITLE: Record<string, string> = {
+  placed: 'Order placed',
+  note: 'Note',
+  payment_attempt: 'Payment attempted',
+  payment_received: 'Payment received',
+  payment_collected: 'Cash collected',
+  payment_session_failed: 'Payment could not start',
+  refund_created: 'Refund started',
+  refund_failed: 'Refund failed',
+  refunded: 'Refund completed',
+  confirmation_failed: 'Confirmation failed',
+}
+
+/** A short title for a timeline entry: the move for a status change, else words for the type. */
+export function eventTitle(e: {
+  type: string
+  fromStatus: string | null
+  toStatus: string | null
+}): string {
+  const label = (s: string) => ORDER_STATUS_LABEL[s as OrderStatus] ?? s
+  if (e.type === 'status_changed' && e.toStatus)
+    return e.fromStatus ? `${label(e.fromStatus)} → ${label(e.toStatus)}` : label(e.toStatus)
+  return EVENT_TITLE[e.type] ?? e.type.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase())
+}

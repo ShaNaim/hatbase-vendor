@@ -5,21 +5,10 @@ import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { staff } from '@/features/admin/client'
 import { usePermissions, useStaffMutation } from '@/features/admin/hooks'
-import { ORDER_STATUS_LABEL, noteSchema, type NoteFormValues } from '@/features/admin/order-logic'
+import { eventTitle, noteSchema, type NoteFormValues } from '@/features/admin/order-logic'
 import { useOrderEvents } from '@/features/admin/queries'
 import { formatDateTime } from '@/lib/format'
 import { Badge, ErrorPanel, Field, Loading, Select, TextArea } from '../ui'
-
-/** The words for an event type the API sends (`order.status_changed` and so on). */
-function eventTitle(e: {
-  type: string
-  fromStatus: string | null
-  toStatus: string | null
-}): string {
-  if (e.toStatus && e.fromStatus && e.type.includes('status'))
-    return `${ORDER_STATUS_LABEL[e.fromStatus as keyof typeof ORDER_STATUS_LABEL] ?? e.fromStatus} → ${ORDER_STATUS_LABEL[e.toStatus as keyof typeof ORDER_STATUS_LABEL] ?? e.toStatus}`
-  return e.type.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase())
-}
 
 function NoteForm({ orderId }: { orderId: string }) {
   const { can } = usePermissions()
