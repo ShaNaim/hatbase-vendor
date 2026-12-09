@@ -5,6 +5,7 @@ import { Menu, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { Link, usePathname } from '@/i18n/navigation'
 import { Button } from '@/components/ui/button'
+import { AccountLink } from '@/components/account/account-link'
 import type { NavCategory } from '@/features/catalog/nav'
 
 const itemClass =
@@ -95,6 +96,9 @@ export function MobileNav({ categories }: { categories: NavCategory[] }) {
               ) : null}
             </li>
           ))}
+          <li className="mt-2 border-t border-border pt-2 sm:hidden">
+            <AccountLink variant="menu" />
+          </li>
         </ul>
       </nav>
     </div>

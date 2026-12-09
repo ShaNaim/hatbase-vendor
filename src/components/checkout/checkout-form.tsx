@@ -505,7 +505,10 @@ export function CheckoutForm({
           ) : (
             <p className="text-sm">
               {t('loginPrompt')}{' '}
-              <Link href="/account/login?next=/checkout" className="font-semibold underline">
+              <Link
+                href="/account/login?next=/checkout"
+                className="inline-flex min-h-11 items-center font-semibold underline"
+              >
                 {t('loginLink')}
               </Link>
             </p>
