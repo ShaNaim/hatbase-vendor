@@ -287,6 +287,7 @@
     "planLimit": "This store cannot take more orders right now. Please contact the store.",
     "idempotencyInProgress": "Your order is still being processed. Wait a moment and press the button again: it will not order twice.",
     "idempotencyReused": "Something changed while ordering. Please check your details and try again.",
+    "checkoutPending": "Your last order may already have gone through. Open checkout to finish it, then sign in.",
     "otpInvalid": "That code is not right. Check it and try again.",
     "otpExpired": "That code has expired or was already used. Ask for a new one.",
     "otpAttempts": "Too many wrong codes. The store will call you to confirm your order.",

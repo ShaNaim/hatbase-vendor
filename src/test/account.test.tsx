@@ -202,6 +202,29 @@ describe('guest cart handover on sign-in', () => {
     expect(guestTokens.get()).toBeNull()
     expect(changed).toHaveBeenCalled()
   })
+  it('will not sign in while a guest checkout is unanswered', async () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const store = new Map<string, string>()
+    const guestTokens = createTokenStore(
+      'pk_p',
+      {
+        getItem: (k) => store.get(k) ?? null,
+        setItem: (k, v) => void store.set(k, v),
+        removeItem: (k) => void store.delete(k),
+      },
+      null,
+    )
+    guestTokens.set('GUEST-CART')
+    const auth = createAuthStore({ cookie: () => '', channel: null, target: null })
+    const client = createSessionClient({ guestTokens, auth, pendingCheckout: () => true })
+    await expect(
+      client.signIn({ kind: 'login', email: 'a@b.co', password: 'x' }),
+    ).rejects.toMatchObject({ code: 'CHECKOUT_PENDING' })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(guestTokens.get()).toBe('GUEST-CART')
+    vi.unstubAllGlobals()
+  })
   it('keeps the guest token when the sign-in fails', async () => {
     stubFetch(() => json({ error: { code: 'INVALID_CREDENTIALS', message: 'no' } }, 401))
     const store = new Map<string, string>()

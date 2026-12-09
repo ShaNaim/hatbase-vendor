@@ -55,6 +55,7 @@ const BY_CODE: Record<string, Pick<ErrorView, 'key' | 'kind'>> = {
   CART_TOKEN_REQUIRED: { key: 'cartGone', kind: 'cart' },
   CART_ALREADY_CHECKED_OUT: { key: 'cartAlreadyCheckedOut', kind: 'cart' },
   CART_EMPTY: { key: 'cartEmpty', kind: 'cart' },
+  CHECKOUT_PENDING: { key: 'checkoutPending', kind: 'cart' },
   CART_INVALID: { key: 'cartInvalid', kind: 'stock' },
   CONTACT_REQUIRED: { key: 'contactRequired', kind: 'input' },
   PHONE_REQUIRED: { key: 'phoneRequired', kind: 'input' },

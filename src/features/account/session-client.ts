@@ -22,6 +22,11 @@ export type SignInResult = { customer: Customer; next: string }
 export type SessionClientDeps = {
   guestTokens: TokenStore
   auth: AuthStore
+  /**
+   * True while a guest checkout is still unanswered. Signing in then would leave that order
+   * (if it was made) out of reach, so sign-in waits until checkout has settled it.
+   */
+  pendingCheckout?: () => boolean
   /** Runs after the session changed, before anything refetches (clear drafts, attempts). */
   onChange?: () => void
   fetch?: typeof fetch
@@ -56,6 +61,12 @@ export function createSessionClient(deps: SessionClientDeps) {
 
   return {
     async signIn(fields: SignInFields, next?: string): Promise<SignInResult> {
+      if (deps.pendingCheckout?.())
+        throw new HaatbaseError({
+          status: 409,
+          code: 'CHECKOUT_PENDING',
+          message: 'A guest checkout is still unanswered.',
+        })
       const { kind, ...rest } = fields
       const cartToken = deps.guestTokens.get()
       const answer = (await post(`/api/account/${kind}`, {

@@ -21,7 +21,7 @@ import {
 } from '@/features/account/api'
 import { createAuthStore, type AuthStore } from '@/features/account/auth-state'
 import { createSessionClient, type SessionClient } from '@/features/account/session-client'
-import { createAttemptStore } from '@/features/checkout/idempotency'
+import { createAttemptStore, MEMBER_REF } from '@/features/checkout/idempotency'
 import { clearDraft } from '@/features/checkout/schema'
 import { createStoreApi, MEMBER_CART_TOKEN, type StoreApi } from './api'
 import { browserLock, CartController, CartGoneError } from './controller'
@@ -76,6 +76,15 @@ export type CartProviderProps = {
 }
 
 const NO_FEATURES: Features = { wishlist: false }
+
+/** A guest checkout attempt from the last 12 hours whose answer never arrived. */
+function guestCheckoutPending(publishableKey: string): boolean {
+  const attempt = createAttemptStore(publishableKey).current()
+  const token = attempt?.request?.cartToken
+  return Boolean(
+    token && !token.startsWith(MEMBER_REF) && Date.now() - attempt.startedAt < 12 * 3600_000,
+  )
+}
 
 /**
  * TanStack Query and the cart controller for the storefront. It makes no request by
@@ -170,9 +179,15 @@ export function CartProvider({ children, features = NO_FEATURES, override }: Car
     () =>
       override?.session ??
       (guestTokensForSession
-        ? createSessionClient({ guestTokens: guestTokensForSession, auth })
+        ? createSessionClient({
+            guestTokens: guestTokensForSession,
+            auth,
+            ...(publishableKey
+              ? { pendingCheckout: () => guestCheckoutPending(publishableKey) }
+              : {}),
+          })
         : null),
-    [override, guestTokensForSession, auth],
+    [override, guestTokensForSession, auth, publishableKey],
   )
 
   const value = useMemo<Ctx | null>(() => {
