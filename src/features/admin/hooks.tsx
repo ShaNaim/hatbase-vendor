@@ -9,7 +9,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { HaatbaseError } from '@/lib/haatbase/errors'
 import type { StaffEnv } from '@/lib/session/constants'
 import { staff } from './client'
@@ -118,14 +118,21 @@ export function useUrlFilters<K extends string>(keys: readonly K[]) {
     () => Object.fromEntries(keys.map((k) => [k, params.get(k) ?? ''])) as Record<K, string>,
     [params, keys],
   )
+  // Two changes before the address has caught up (a select, then a date) must both survive, so
+  // the next one starts from what was last asked for, until the address itself changes.
+  const asked = useRef<string | null>(null)
+  useEffect(() => {
+    asked.current = null
+  }, [params])
   const set = useCallback(
     (patch: Partial<Record<K, string>>) => {
-      const next = new URLSearchParams(params.toString())
+      const next = new URLSearchParams(asked.current ?? params.toString())
       for (const [k, v] of Object.entries(patch) as [K, string | undefined][]) {
         if (v) next.set(k, v)
         else next.delete(k)
       }
       const qs = next.toString()
+      asked.current = qs
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
     },
     [params, pathname, router],
