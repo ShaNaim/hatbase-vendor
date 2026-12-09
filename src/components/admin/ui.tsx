@@ -155,11 +155,12 @@ export function ErrorPanel({
 }
 
 /** A quiet note, for something the plan does not include or a person may not do. */
-export function Notice({ children, className }: { children: React.ReactNode; className?: string }) {
+export function Notice({ className, ...props }: React.ComponentProps<'p'>) {
   return (
-    <p className={cn('rounded-md border-2 border-border bg-surface p-3 text-sm', className)}>
-      {children}
-    </p>
+    <p
+      className={cn('rounded-md border-2 border-border bg-surface p-3 text-sm', className)}
+      {...props}
+    />
   )
 }
 
