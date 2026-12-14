@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Mati &amp; Moni">
+  <rect width="64" height="64" rx="14" fill="#a8431f"/>
+  <path d="M10 44 L22 20 L32 36 L42 20 L54 44" fill="none" stroke="#fffaf3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 52 H52" stroke="#2c3a8c" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/>
+</svg>
