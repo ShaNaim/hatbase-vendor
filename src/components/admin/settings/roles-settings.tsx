@@ -139,7 +139,7 @@ export function RolesView() {
   )
 }
 
-function PermissionPicker({
+export function PermissionPicker({
   value,
   onChange,
   error,

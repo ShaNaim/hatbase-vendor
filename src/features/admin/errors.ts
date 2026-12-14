@@ -9,6 +9,8 @@ export type Problem = {
 }
 
 const LIMIT_NAMES: Record<string, string> = {
+  'api_keys.max': 'API keys',
+  'webhooks.max': 'webhook endpoints',
   'products.max': 'products',
   'variants.per_product.max': 'variants per product',
   'images.per_product.max': 'images per product',
@@ -42,6 +44,27 @@ function limitKey(error: HaatbaseError): string | undefined {
     }
   }
   return /\b([a-z_]+(?:\.[a-z_]+)+)\b/.exec(error.message)?.[1]
+}
+
+/** The failed checks the API lists in `details.failures`, as one sentence. */
+function livePreconditions(details: unknown): string | undefined {
+  const failures = (details as { failures?: unknown } | undefined)?.failures
+  if (!Array.isArray(failures) || failures.length === 0) return undefined
+  const names = failures
+    .map((f) =>
+      typeof f === 'string'
+        ? f
+        : f && typeof f === 'object'
+          ? String(
+              (f as { label?: unknown; message?: unknown; key?: unknown }).label ??
+                (f as { message?: unknown }).message ??
+                (f as { key?: unknown }).key ??
+                '',
+            )
+          : '',
+    )
+    .filter(Boolean)
+  return names.length > 0 ? `Still to do: ${names.join('; ')}.` : undefined
 }
 
 /** Turns anything thrown by the staff client into words a shop owner can act on. */
@@ -91,9 +114,64 @@ export function describeError(error: unknown): Problem {
       }
     case 'SCOPE_ESCALATION':
       return {
-        title: 'You can only give a role permissions you have yourself.',
+        title: 'You can only give a role or a key permissions you have yourself.',
         body: 'Untick the ones you do not hold, or ask the owner to make the change.',
         kind: 'permission',
+      }
+    case 'WEBHOOK_URL_FORBIDDEN':
+      return {
+        title: 'Haatbase cannot deliver to that address.',
+        body: 'It must be a public https address. Local and private addresses (localhost, 127.0.0.1, 192.168.x.x, internal hosts) are refused, so a site on your own computer cannot receive real deliveries. Use a public URL, or test locally with pnpm webhook:send.',
+        kind: 'conflict',
+      }
+    case 'WEBHOOK_ENDPOINT_DISABLED':
+      return {
+        title: 'This endpoint is switched off.',
+        body: 'Enable it first, then try again.',
+        kind: 'conflict',
+      }
+    case 'KEY_REVOKED':
+      return {
+        title: 'That key has been revoked.',
+        body: 'A revoked key cannot be changed.',
+        kind: 'conflict',
+      }
+    case 'KEY_NOT_ACTIVE':
+      return {
+        title: 'That key is not active.',
+        body: 'Only an active key can be rotated.',
+        kind: 'conflict',
+      }
+    case 'STAFF_SESSION_REQUIRED':
+      return {
+        title: 'Only a signed-in staff member can do that.',
+        kind: 'permission',
+      }
+    case 'LIVE_MODE_NOT_ENABLED':
+      return {
+        title: 'Live mode is not approved for this store yet.',
+        body: 'Request live mode from the dashboard first.',
+        kind: 'conflict',
+      }
+    case 'LIVE_MODE_PRECONDITION_FAILED':
+      return {
+        title: 'The store is not ready for live mode yet.',
+        body: livePreconditions(error.details),
+        kind: 'conflict',
+      }
+    case 'SAME_PLAN':
+      return { title: 'That is already your plan.', kind: 'conflict' }
+    case 'SUBSCRIPTION_EXISTS':
+      return {
+        title: 'The store already has a subscription.',
+        body: 'Change the plan instead.',
+        kind: 'conflict',
+      }
+    case 'PDF_UNAVAILABLE':
+      return {
+        title: 'The PDF could not be made right now.',
+        body: 'Try again in a moment.',
+        kind: 'network',
       }
     case 'NETWORK_ERROR':
       return {

@@ -870,7 +870,7 @@ describe('RolesView', () => {
     expect(within(row('Orders')).getAllByRole('checkbox')[0]).toBeEnabled()
     await user.click(within(dialog).getByRole('button', { name: 'Save role' }))
     expect(
-      await screen.findByText(/You can only give a role permissions you have yourself/),
+      await screen.findByText(/You can only give a role or a key permissions you have yourself/),
     ).toBeInTheDocument()
   })
 

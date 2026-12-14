@@ -19,7 +19,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // Every role may open it: the section list inside leaves out what the role cannot read.
   { href: '/admin/settings', label: 'Settings' },
   { href: '/admin/billing', label: 'Billing', permission: 'billing:read' },
-  { href: '/admin/developers', label: 'Developers', permission: 'api_keys:read' },
+  // Every role may open it: the part list inside leaves out what the role cannot read.
+  { href: '/admin/developers', label: 'Developers' },
 ]
 
 /** `/admin` matches only itself; every other section also owns the pages under it. */
