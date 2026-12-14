@@ -118,21 +118,25 @@ export function useUrlFilters<K extends string>(keys: readonly K[]) {
     () => Object.fromEntries(keys.map((k) => [k, params.get(k) ?? ''])) as Record<K, string>,
     [params, keys],
   )
-  // Two changes before the address has caught up (a select, then a date) must both survive, so
-  // the next one starts from what was last asked for, until the address itself changes.
-  const asked = useRef<string | null>(null)
+  // Quick changes before the address has caught up (a select, then a date, then the search box)
+  // must all survive, so each one starts from the last thing asked for. That is forgotten only
+  // when the address reaches it, or moves somewhere this hook never asked for (back button, a
+  // link). An address that reaches an EARLIER request is still catching up: keep the latest.
+  const asked = useRef<{ latest: string; sent: Set<string> } | null>(null)
   useEffect(() => {
-    asked.current = null
+    const now = params.toString()
+    const a = asked.current
+    if (a && (now === a.latest || !a.sent.has(now))) asked.current = null
   }, [params])
   const set = useCallback(
     (patch: Partial<Record<K, string>>) => {
-      const next = new URLSearchParams(asked.current ?? params.toString())
+      const next = new URLSearchParams(asked.current?.latest ?? params.toString())
       for (const [k, v] of Object.entries(patch) as [K, string | undefined][]) {
         if (v) next.set(k, v)
         else next.delete(k)
       }
       const qs = next.toString()
-      asked.current = qs
+      asked.current = { latest: qs, sent: new Set([...(asked.current?.sent ?? []), qs]) }
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
     },
     [params, pathname, router],
