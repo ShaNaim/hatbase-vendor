@@ -10,6 +10,9 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // The Docker build sets NEXT_OUTPUT=standalone to get a self-contained server in .next/standalone.
+  // Left unset, `next start` (used by Playwright and Lighthouse) is unchanged.
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   poweredByHeader: false,
   experimental: { globalNotFound: true },
   async headers() {
