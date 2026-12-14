@@ -13,10 +13,14 @@ const CARD_SIZES = '(min-width: 1024px) 280px, (min-width: 640px) 33vw, 50vw'
 export function ProductCard({
   product,
   priority = false,
+  headingLevel = 'h3',
 }: {
   product: ProductSummary
   priority?: boolean
+  /** h2 when the grid follows the page's h1 directly, h3 when it sits under an h2. */
+  headingLevel?: 'h2' | 'h3'
 }) {
+  const Heading = headingLevel
   const t = useTranslations('Catalog')
   const locale = useLocale() as Locale
   const title = localiseOr(product.translations, locale, 'title', product.title)
@@ -39,7 +43,7 @@ export function ProductCard({
           </span>
         )}
       </div>
-      <h3 className="mt-2 font-semibold leading-snug">
+      <Heading className="mt-2 font-semibold leading-snug">
         <Link
           href={`/product/${product.slug}`}
           lang={title.lang}
@@ -47,7 +51,7 @@ export function ProductCard({
         >
           {title.text}
         </Link>
-      </h3>
+      </Heading>
       <PriceText
         minPrice={product.minPrice}
         maxPrice={product.maxPrice}
@@ -62,11 +66,13 @@ export function ProductGrid({
   products,
   label,
   eagerCount = 0,
+  headingLevel = 'h3',
 }: {
   products: readonly ProductSummary[]
   label?: string
   /** How many of the first cards load their image at once. */
   eagerCount?: number
+  headingLevel?: 'h2' | 'h3'
 }) {
   return (
     <ul
@@ -75,7 +81,7 @@ export function ProductGrid({
     >
       {products.map((p, i) => (
         <li key={p.id}>
-          <ProductCard product={p} priority={i < eagerCount} />
+          <ProductCard product={p} priority={i < eagerCount} headingLevel={headingLevel} />
         </li>
       ))}
     </ul>

@@ -55,7 +55,7 @@ export function WishlistView() {
         </div>
       ) : (
         <>
-          <ProductGrid products={products} label={t('wishlistTitle')} />
+          <ProductGrid products={products} label={t('wishlistTitle')} headingLevel="h2" />
           {query.hasNextPage ? (
             <Button
               type="button"

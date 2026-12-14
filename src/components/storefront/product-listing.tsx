@@ -78,7 +78,12 @@ export async function ProductListing({
       />
       <div className="mt-8">
         {products.length > 0 ? (
-          <ProductGrid products={products} label={t('productList')} eagerCount={4} />
+          <ProductGrid
+            products={products}
+            label={t('productList')}
+            eagerCount={4}
+            headingLevel="h2"
+          />
         ) : (
           <div className="kantha-card max-w-xl" role="status">
             <div className="relative">

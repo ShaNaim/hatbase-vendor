@@ -398,7 +398,7 @@ test('Bengali product page shows Bengali titles on cards and in the cart', async
   // The shop list is cached for a minute: an old copy may show once before the fresh one.
   await expect(async () => {
     await page.goto('/bn/shop')
-    await expect(page.getByRole('heading', { level: 3 }).first()).toContainText(/[\u0980-\u09FF]/, {
+    await expect(page.getByRole('heading', { level: 2 }).first()).toContainText(/[\u0980-\u09FF]/, {
       timeout: 1000,
     })
   }).toPass({ timeout: 30_000 })
