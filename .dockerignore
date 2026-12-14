@@ -1,0 +1,20 @@
+# Never in the build context: dependencies, build output, git, secrets, test output
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+e2e/.auth
+test-results
+playwright-report
+lighthouse-reports
+coverage
+.cache
+*.prompt.md
+*.tsbuildinfo
+.DS_Store
+npm-debug.log*
+Dockerfile
+.dockerignore
