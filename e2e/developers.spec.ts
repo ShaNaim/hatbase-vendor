@@ -20,6 +20,8 @@ const run = Date.now().toString(36)
 const KEY_NAME = `e2e-${run}`
 const HOOK_URL = 'https://example.com/haatbase-e2e'
 const PRODUCT = `E2E Lamp ${run}`
+/** The staff call limit counts per minute. */
+const RATE_WINDOW_MS = 60_000
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
 type Row = { id: string; [k: string]: unknown }
@@ -51,6 +53,7 @@ test.describe('developers, billing and the webhook receiver', () => {
   })
 
   test.afterAll(async () => {
+    test.setTimeout(RATE_WINDOW_MS + 30_000)
     // A safety net for a run that stopped halfway: only what this run made, by its own name or id.
     const list = async (path: string) =>
       ((await (await page.request.get(`/admin/api/${path}`)).json()) as { data: Row[] }).data
@@ -73,6 +76,10 @@ test.describe('developers, billing and the webhook receiver', () => {
       /* keeping the session is a convenience */
     }
     await context.close()
+    // The plan caps one staff member's API calls per minute, and every spec shares that member.
+    // This spec reads a lot of pages, so give the minute time to run out before the next spec
+    // (orders, settings) starts; otherwise their first calls can be answered `429`.
+    await new Promise((resolve) => setTimeout(resolve, RATE_WINDOW_MS))
   })
 
   async function open(path: string) {
