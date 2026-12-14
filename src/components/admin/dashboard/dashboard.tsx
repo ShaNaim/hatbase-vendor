@@ -18,6 +18,7 @@ import type {
 import { formatBdt, formatDateTime } from '@/lib/format'
 import { Badge, ErrorPanel, Loading, Notice } from '../ui'
 import { SalesChart } from './sales-chart'
+import { LiveModeCard, SetupChecklist } from './setup-widgets'
 
 const RANGES = ['7d', '30d'] as const
 const FILTERS = ['range'] as const
@@ -162,6 +163,8 @@ export function Dashboard() {
           ))}
         </section>
       ) : null}
+
+      <SetupChecklist />
 
       <Section id="today" title="Today">
         {!analytics ? (
@@ -327,6 +330,8 @@ export function Dashboard() {
         </Section>
       ) : null}
 
+      <LiveModeCard />
+
       <Section id="plan" title="Plan usage">
         {usage.isError ? (
           <ErrorPanel error={usage.error} onRetry={() => void usage.refetch()} />
@@ -360,6 +365,11 @@ export function Dashboard() {
                 </li>
               ))}
             </ul>
+            {can('billing:read') ? (
+              <p className="mt-3">
+                <Link href="/admin/billing">See your plan and billing</Link>
+              </p>
+            ) : null}
           </>
         )}
       </Section>
