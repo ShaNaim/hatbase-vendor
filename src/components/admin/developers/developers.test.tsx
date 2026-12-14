@@ -91,6 +91,27 @@ describe('ApiKeysView', () => {
     expect(screen.getAllByRole('button', { name: /Reveal/ })).toHaveLength(1)
   })
 
+  it('puts the keys in use first, this site’s at the top, and folds revoked ones away', async () => {
+    const oldE2e = {
+      ...siteKey,
+      id: '44444444-4444-4444-8444-444444444444',
+      name: 'e2e-old',
+      status: 'revoked',
+      key: 'pk_test_oldKEY',
+    }
+    mockStaffApi({
+      ...settingsMe(ALL),
+      'GET /admin/api/api-keys': () => ({ body: page([oldE2e, testSecret, siteKey]) }),
+    })
+    renderAdmin(<ApiKeysView />)
+    const rows = await screen.findAllByTestId('api-key')
+    expect(within(rows[0]!).getByText('Storefront')).toBeInTheDocument()
+    expect(within(rows[1]!).getByText('Server')).toBeInTheDocument()
+    const folded = screen.getByText('Revoked keys (1)').closest('details')!
+    expect(folded).not.toHaveAttribute('open')
+    expect(within(folded).getByText('e2e-old')).toBeInTheDocument()
+  })
+
   it('says "this site runs on this key" before rotating or revoking it', async () => {
     const calls = mockStaffApi(keyRoutes())
     renderAdmin(<ApiKeysView />)

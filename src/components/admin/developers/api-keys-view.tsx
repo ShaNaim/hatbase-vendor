@@ -64,13 +64,28 @@ export function ApiKeysView() {
   })
 
   const rows = keys.data ?? []
-  const publishableTest = rows.find(
+  const activePublishable = rows.filter(
     (k) => k.type === 'publishable' && k.env === 'test' && k.status === 'active',
   )
-  const groups = (['test', 'live'] as const).map((env) => ({
-    env,
-    keys: rows.filter((k) => k.env === env),
-  }))
+  // For the `.env` snippet: the key this site runs on when it is listed, else any active one.
+  const publishableTest =
+    activePublishable.find((k) => isSiteKey(k, publicEnv.publishableKey)) ?? activePublishable[0]
+  // The keys in use come first (this site's key at the top); revoked ones, which cannot be
+  // deleted and pile up, are folded away below them.
+  const groups = (['test', 'live'] as const).map((env) => {
+    const mine = rows.filter((k) => k.env === env)
+    return {
+      env,
+      keys: mine
+        .filter((k) => k.status !== 'revoked')
+        .sort(
+          (a, b) =>
+            Number(isSiteKey(b, publicEnv.publishableKey)) -
+            Number(isSiteKey(a, publicEnv.publishableKey)),
+        ),
+      revoked: mine.filter((k) => k.status === 'revoked'),
+    }
+  })
 
   return (
     <div className="space-y-6">
@@ -92,34 +107,43 @@ export function ApiKeysView() {
       ) : keys.isPending ? (
         <Loading text="Loading keys…" />
       ) : (
-        groups.map(({ env, keys: list }) => (
-          <section key={env} aria-labelledby={`keys-${env}`}>
-            <h2 id={`keys-${env}`} className="text-xl font-bold">
-              {env === 'test' ? 'Test keys' : 'Live keys'}
-            </h2>
-            {list.length === 0 ? (
-              <p className="mt-2 text-muted-foreground">
-                {env === 'live'
-                  ? 'No live keys yet. Live mode must be approved first.'
-                  : 'No test keys.'}
-              </p>
-            ) : (
-              <ul className="mt-3 space-y-4">
-                {list.map((k) => (
-                  <KeyRow
-                    key={k.id}
-                    apiKey={k}
-                    writable={writable}
-                    publishableKey={publishableTest?.key}
-                    onEdit={() => setEditing(k)}
-                    onRotate={() => setRotating(k)}
-                    onRevoke={() => setRevoking(k)}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-        ))
+        groups.map(({ env, keys: list, revoked }) => {
+          const row = (k: (typeof list)[number]) => (
+            <KeyRow
+              key={k.id}
+              apiKey={k}
+              writable={writable}
+              publishableKey={publishableTest?.key}
+              onEdit={() => setEditing(k)}
+              onRotate={() => setRotating(k)}
+              onRevoke={() => setRevoking(k)}
+            />
+          )
+          return (
+            <section key={env} aria-labelledby={`keys-${env}`}>
+              <h2 id={`keys-${env}`} className="text-xl font-bold">
+                {env === 'test' ? 'Test keys' : 'Live keys'}
+              </h2>
+              {list.length === 0 ? (
+                <p className="mt-2 text-muted-foreground">
+                  {env === 'live'
+                    ? 'No live keys yet. Live mode must be approved first.'
+                    : 'No keys in use.'}
+                </p>
+              ) : (
+                <ul className="mt-3 space-y-4">{list.map(row)}</ul>
+              )}
+              {revoked.length > 0 ? (
+                <details className="mt-4">
+                  <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
+                    Revoked keys ({revoked.length})
+                  </summary>
+                  <ul className="mt-3 space-y-4">{revoked.map(row)}</ul>
+                </details>
+              ) : null}
+            </section>
+          )
+        })
       )}
       {keys.data && rows.length === 0 ? <EmptyState title="No keys yet" /> : null}
 
