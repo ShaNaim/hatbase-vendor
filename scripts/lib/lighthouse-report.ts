@@ -12,7 +12,12 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   seo: 0.95,
 }
 
-export type PageResult = { path: string; scores: Scores }
+export type PageResult = {
+  path: string
+  scores: Scores
+  /** Categories whose minimum does not apply, with the reason (a noindex page fails "SEO" on purpose). */
+  exempt?: Partial<Record<Category, string>>
+}
 
 /** Defaults, then env (LIGHTHOUSE_MIN_PERFORMANCE ...), then flag overrides. Values are 0 to 1, or 0 to 100. */
 export function resolveThresholds(
@@ -51,8 +56,9 @@ export function findFailures(
   thresholds: Thresholds,
 ): { path: string; category: Category; score: number | null; min: number }[] {
   const failures: { path: string; category: Category; score: number | null; min: number }[] = []
-  for (const { path, scores } of results) {
+  for (const { path, scores, exempt } of results) {
     for (const c of CATEGORIES) {
+      if (exempt?.[c]) continue
       const score = scores[c]
       if (score === null || Math.round(score * 100) < Math.round(thresholds[c] * 100)) {
         failures.push({ path, category: c, score, min: thresholds[c] })
@@ -65,10 +71,11 @@ export function findFailures(
 /** A plain-text table: one row per page, scores out of 100, a "!" after a score under its threshold. */
 export function formatTable(results: PageResult[], thresholds: Thresholds): string {
   const header = ['Page', 'Performance', 'Accessibility', 'Best practices', 'SEO']
-  const rows = results.map(({ path, scores }) => [
+  const rows = results.map(({ path, scores, exempt }) => [
     path,
     ...CATEGORIES.map((c) => {
       const points = asPoints(scores[c])
+      if (exempt?.[c]) return `${points ?? 'n/a'} *`
       if (points === null) return 'n/a !'
       return points < Math.round(thresholds[c] * 100) ? `${points} !` : String(points)
     }),
@@ -84,6 +91,9 @@ export function formatTable(results: PageResult[], thresholds: Thresholds): stri
     ...rows.map(line),
     '',
     `Minimum: ${CATEGORIES.map((c) => `${c} ${Math.round(thresholds[c] * 100)}`).join(', ')}. "!" marks a score under its minimum.`,
+    ...results.flatMap(({ path, exempt }) =>
+      Object.entries(exempt ?? {}).map(([c, why]) => `* ${path} ${c} is not checked: ${why}`),
+    ),
   ].join('\n')
 }
 

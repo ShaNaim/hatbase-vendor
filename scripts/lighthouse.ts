@@ -25,6 +25,8 @@ import {
 
 const DEFAULT_URL = 'http://localhost:3102'
 const OUT_DIR = 'lighthouse-reports'
+/** The cart is private: the site tells search engines not to index it, which "SEO" reports as a failure. */
+const NOINDEX_ON_PURPOSE = new Set(['/en/cart'])
 
 const HELP = `Usage: pnpm lighthouse [options]
 
@@ -107,7 +109,13 @@ async function main() {
       const name = path.join(OUT_DIR, reportName(page))
       await writeFile(`${name}.html`, html ?? '')
       await writeFile(`${name}.json`, json ?? '')
-      results.push({ path: page, scores: scoresFromCategories(run.lhr.categories) })
+      results.push({
+        path: page,
+        scores: scoresFromCategories(run.lhr.categories),
+        ...(NOINDEX_ON_PURPOSE.has(page)
+          ? { exempt: { seo: 'the page is noindex on purpose (a cart belongs to one shopper)' } }
+          : {}),
+      })
     }
   } finally {
     await chrome.kill()

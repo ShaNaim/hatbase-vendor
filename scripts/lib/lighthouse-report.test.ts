@@ -91,4 +91,18 @@ describe('lighthouse report', () => {
     expect(firstProductSlug(html)).toBe('clay-lamp')
     expect(firstProductSlug('<a href="/en/shop">x</a>')).toBeNull()
   })
+
+  it('does not fail an exempt category and says why in the table', () => {
+    const results = [
+      {
+        path: '/en/cart',
+        scores: { ...good, seo: 0.66 },
+        exempt: { seo: 'the page is noindex on purpose' },
+      },
+    ]
+    expect(findFailures(results, DEFAULT_THRESHOLDS)).toEqual([])
+    const table = formatTable(results, DEFAULT_THRESHOLDS)
+    expect(table).toMatch(/66 \*/)
+    expect(table).toContain('* /en/cart seo is not checked: the page is noindex on purpose')
+  })
 })
