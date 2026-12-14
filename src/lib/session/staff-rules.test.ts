@@ -163,6 +163,83 @@ describe('matchStaffRoute', () => {
     expect(route('GET', ['products'])).toMatchObject({ body: false, stream: false })
   })
 
+  it('covers billing, developers, messages, the audit log, onboarding and live mode', () => {
+    const calls: [string, string[]][] = [
+      ['GET', ['billing', 'subscription']],
+      ['POST', ['billing', 'subscription']],
+      ['GET', ['billing', 'plans']],
+      ['POST', ['billing', 'subscription', 'change']],
+      ['POST', ['billing', 'subscription', 'cancel']],
+      ['POST', ['billing', 'subscription', 'resume']],
+      ['GET', ['billing', 'addons']],
+      ['POST', ['billing', 'addons']],
+      ['DELETE', ['billing', 'addons', id]],
+      ['GET', ['billing', 'invoices']],
+      ['GET', ['billing', 'invoices', id]],
+      ['GET', ['billing', 'invoices', id, 'pdf']],
+      ['POST', ['api-keys']],
+      ['PATCH', ['api-keys', id]],
+      ['POST', ['api-keys', id, 'rotate']],
+      ['POST', ['api-keys', id, 'revoke']],
+      ['GET', ['webhook-events']],
+      ['GET', ['webhooks']],
+      ['POST', ['webhooks']],
+      ['GET', ['webhooks', id]],
+      ['PATCH', ['webhooks', id]],
+      ['DELETE', ['webhooks', id]],
+      ['POST', ['webhooks', id, 'rotate-secret']],
+      ['POST', ['webhooks', id, 'test']],
+      ['GET', ['webhooks', id, 'deliveries']],
+      ['GET', ['webhook-deliveries', id]],
+      ['POST', ['webhook-deliveries', id, 'replay']],
+      ['GET', ['messages']],
+      ['GET', ['messages', id]],
+      ['GET', ['audit-logs']],
+      ['GET', ['onboarding']],
+      ['GET', ['live-mode']],
+      ['POST', ['live-mode', 'request']],
+    ]
+    for (const [method, parts] of calls)
+      expect(route(method, parts), `${method} ${parts}`).not.toBeNull()
+    expect(route('GET', ['billing', 'invoices', id, 'pdf'])).toMatchObject({ stream: true })
+    expect(route('POST', ['webhook-deliveries', id, 'replay'])).toMatchObject({
+      idempotent: true,
+      body: false,
+    })
+    expect(route('POST', ['billing', 'subscription', 'resume'])?.body).toBe(false)
+    // The key's secret never goes through the table: only the dedicated reveal route.
+    expect(route('POST', ['api-keys', id, 'reveal'])).toBeNull()
+    // Keys are created, edited, rotated and revoked, never deleted or listed by id.
+    expect(route('DELETE', ['api-keys', id])).toBeNull()
+    expect(route('GET', ['api-keys', id])).toBeNull()
+    expect(route('PUT', ['billing', 'subscription'])).toBeNull()
+  })
+
+  it('passes the log filters and refuses values of the wrong shape', () => {
+    const ok: [string[], string][] = [
+      [['messages'], 'channel=email&status=suppressed&q=%2B8801&eventKey=order.confirmed&limit=25'],
+      [['messages'], 'from=2026-12-01T00:00:00.000Z&to=2026-12-02'],
+      [['audit-logs'], `actorType=staff&actorId=${id}&action=product.&env=test&targetType=product`],
+      [['webhooks', id, 'deliveries'], 'status=dead&event=product.updated&cursor=abc'],
+    ]
+    for (const [parts, qs] of ok) expect(route('GET', parts, qs), `${parts} ${qs}`).not.toBeNull()
+    const bad: [string[], string][] = [
+      [['messages'], 'channel=sms'],
+      [['messages'], 'status=bounced'],
+      [['messages'], 'direction=sideways'],
+      [['audit-logs'], 'actorType=robot'],
+      [['audit-logs'], 'actorId=nope'],
+      [['audit-logs'], 'env=prod'],
+      [['audit-logs'], 'action=../x'],
+      [['webhooks', id, 'deliveries'], 'status=ok'],
+    ]
+    for (const [parts, qs] of bad)
+      expect(matchStaffRoute('GET', parts, q(qs)).kind, `${parts} ${qs}`).toBe('bad_query')
+    expect(route('GET', ['billing', 'invoices'], 'status=paid&limit=5')?.upstream).toBe(
+      '/v1/admin/billing/invoices?limit=5',
+    )
+  })
+
   it('refuses the wrong method for a known path', () => {
     expect(route('DELETE', ['orders', id])).toBeNull()
     expect(route('GET', ['inventory', 'adjust'])).toBeNull()
@@ -173,8 +250,9 @@ describe('matchStaffRoute', () => {
   })
 
   it('refuses unknown paths, extra or missing segments', () => {
-    expect(route('GET', ['webhooks'])).toBeNull()
-    expect(route('GET', ['billing', 'invoices'])).toBeNull()
+    expect(route('GET', ['billing'])).toBeNull()
+    expect(route('GET', ['billing', 'secret'])).toBeNull()
+    expect(route('POST', ['webhooks', id, 'secret'])).toBeNull()
     expect(route('GET', ['products', id, 'secret'])).toBeNull()
     expect(route('GET', [])).toBeNull()
     expect(route('GET', ['a', 'b', 'c', 'd', 'e', 'f'])).toBeNull()

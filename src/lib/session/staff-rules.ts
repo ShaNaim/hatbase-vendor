@@ -48,6 +48,14 @@ export const QUERY_PATTERNS = {
   jobKind: choice('import', 'export'),
   jobStatus: choice('pending', 'running', 'completed', 'completed_with_errors', 'failed'),
   pageStatus: choice('draft', 'published'),
+  messageChannel: choice('email', 'whatsapp'),
+  messageDirection: choice('inbound', 'outbound'),
+  messageStatus: choice('queued', 'sent', 'delivered', 'read', 'failed', 'suppressed'),
+  deliveryStatus: choice('pending', 'succeeded', 'failed', 'dead'),
+  actorType: choice('platform_admin', 'staff', 'api_key', 'customer', 'system'),
+  mode: choice('test', 'live'),
+  /** An event key, an action prefix or a target type: letters, digits and . _ : - only. */
+  dotted: /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$/,
 } as const satisfies Record<string, RegExp>
 
 type QueryKind = keyof typeof QUERY_PATTERNS
@@ -85,13 +93,17 @@ export type StaffRule = {
 const page = { limit: 'limit', cursor: 'cursor' } as const
 const range = { range: 'range', from: 'date', to: 'date' } as const
 
-export const STAFF_RULES: readonly StaffRule[] = [
+const CORE_RULES: readonly StaffRule[] = [
   // Session, plan and announcements
   { method: 'GET', parts: ['auth', 'me'] },
   { method: 'GET', parts: ['entitlements'] },
   { method: 'GET', parts: ['usage'] },
   { method: 'GET', parts: ['announcements'] },
   { method: 'GET', parts: ['api-keys'], query: page },
+  { method: 'GET', parts: ['onboarding'] },
+  { method: 'GET', parts: ['live-mode'] },
+  // The request is built and tested, but a test run never sends it (it asks the platform team).
+  { method: 'POST', parts: ['live-mode', 'request'], body: true },
 
   // Analytics (plan gated by the API)
   { method: 'GET', parts: ['analytics', 'summary'], query: range },
@@ -275,6 +287,81 @@ export const STAFF_RULES: readonly StaffRule[] = [
   { method: 'POST', parts: ['roles'], body: true },
   { method: 'PATCH', parts: ['roles', ':id'], body: true },
   { method: 'DELETE', parts: ['roles', ':id'] },
+]
+
+// Phase 7, part B: billing, developers (keys, webhooks), messages and the audit log. The key
+// reveal is NOT here: it has its own route (`api-keys/[id]/reveal`) with its own checks.
+const BILLING_RULES: readonly StaffRule[] = [
+  { method: 'GET', parts: ['billing', 'subscription'] },
+  { method: 'POST', parts: ['billing', 'subscription'], body: true },
+  { method: 'GET', parts: ['billing', 'plans'] },
+  { method: 'POST', parts: ['billing', 'subscription', 'change'], body: true },
+  { method: 'POST', parts: ['billing', 'subscription', 'cancel'], body: true },
+  { method: 'POST', parts: ['billing', 'subscription', 'resume'] },
+  { method: 'GET', parts: ['billing', 'addons'] },
+  { method: 'POST', parts: ['billing', 'addons'], body: true },
+  { method: 'DELETE', parts: ['billing', 'addons', ':id'] },
+  { method: 'GET', parts: ['billing', 'invoices'], query: page },
+  { method: 'GET', parts: ['billing', 'invoices', ':id'] },
+  { method: 'GET', parts: ['billing', 'invoices', ':id', 'pdf'], stream: true },
+]
+
+const DEVELOPER_RULES: readonly StaffRule[] = [
+  { method: 'POST', parts: ['api-keys'], body: true },
+  { method: 'PATCH', parts: ['api-keys', ':id'], body: true },
+  { method: 'POST', parts: ['api-keys', ':id', 'rotate'], body: true },
+  { method: 'POST', parts: ['api-keys', ':id', 'revoke'] },
+  { method: 'GET', parts: ['webhook-events'], query: page },
+  { method: 'GET', parts: ['webhooks'], query: page },
+  { method: 'POST', parts: ['webhooks'], body: true },
+  { method: 'GET', parts: ['webhooks', ':id'] },
+  { method: 'PATCH', parts: ['webhooks', ':id'], body: true },
+  { method: 'DELETE', parts: ['webhooks', ':id'] },
+  { method: 'POST', parts: ['webhooks', ':id', 'rotate-secret'] },
+  { method: 'POST', parts: ['webhooks', ':id', 'test'] },
+  {
+    method: 'GET',
+    parts: ['webhooks', ':id', 'deliveries'],
+    query: { ...page, status: 'deliveryStatus', event: 'dotted' },
+  },
+  { method: 'GET', parts: ['webhook-deliveries', ':id'] },
+  { method: 'POST', parts: ['webhook-deliveries', ':id', 'replay'], idempotent: true },
+  {
+    method: 'GET',
+    parts: ['messages'],
+    query: {
+      ...page,
+      channel: 'messageChannel',
+      direction: 'messageDirection',
+      status: 'messageStatus',
+      eventKey: 'dotted',
+      q: 'q',
+      from: 'date',
+      to: 'date',
+    },
+  },
+  { method: 'GET', parts: ['messages', ':id'] },
+  {
+    method: 'GET',
+    parts: ['audit-logs'],
+    query: {
+      ...page,
+      actorType: 'actorType',
+      actorId: 'uuid',
+      action: 'dotted',
+      targetType: 'dotted',
+      targetId: 'dotted',
+      env: 'mode',
+      from: 'date',
+      to: 'date',
+    },
+  },
+]
+
+export const STAFF_RULES: readonly StaffRule[] = [
+  ...CORE_RULES,
+  ...BILLING_RULES,
+  ...DEVELOPER_RULES,
 ]
 
 export type StaffRoute = {

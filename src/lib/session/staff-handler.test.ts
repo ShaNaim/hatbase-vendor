@@ -72,7 +72,7 @@ describe('handleStaffRequest', () => {
   it('answers 404 without calling the API for unknown paths, tricks and wrong methods', async () => {
     const calls = mockApi(() => jsonRes({}))
     const cases: [string, string, string[]][] = [
-      ['GET', '/admin/api/webhooks', ['webhooks']],
+      ['GET', '/admin/api/auth/login', ['auth', 'login']],
       ['GET', '/admin/api/products/%2e%2e/webhooks', ['products', '..', 'webhooks']],
       ['GET', '/admin/api/products%2Fx', ['products/x']],
       ['GET', `/admin/api/products//${id}`, ['products', id]],

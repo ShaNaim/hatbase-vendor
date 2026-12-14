@@ -84,6 +84,34 @@ export type WhatsappTemplate = Row<Data<Answer<'/v1/admin/whatsapp/templates', '
 export type StaffMember = Row<Data<Answer<'/v1/admin/staff', 'get'>>>
 export type RoleRow = Row<Data<Answer<'/v1/admin/roles', 'get'>>>
 
+// Billing, developers, logs, onboarding (Phase 7, part B)
+export type SubscriptionAnswer = Data<Answer<'/v1/admin/billing/subscription', 'get'>>
+export type Subscription = NonNullable<SubscriptionAnswer['current']>
+export type BillingState = SubscriptionAnswer['billingState']
+export type BillingPlan = Row<Data<Answer<'/v1/admin/billing/plans', 'get'>>>
+export type PlanPrice = BillingPlan['prices'][number]
+export type PlanEntitlement = BillingPlan['entitlements'][number]
+export type AddonCatalogue = Data<Answer<'/v1/admin/billing/addons', 'get'>>
+export type AddonOffer = AddonCatalogue['catalogue'][number]
+export type AddonPurchase = AddonCatalogue['purchased'][number]
+export type InvoiceRow = Row<Answer<'/v1/admin/billing/invoices', 'get'>['data']>
+export type InvoiceDetail = Data<Answer<'/v1/admin/billing/invoices/{id}', 'get'>>
+export type ApiKey = Row<Answer<'/v1/admin/api-keys', 'get'>['data']>
+export type ApiKeyCreated = Data<Answer<'/v1/admin/api-keys', 'post', 201>>
+export type ApiKeyCreate = Input<'/v1/admin/api-keys', 'post'>
+export type ApiKeyPatch = Input<'/v1/admin/api-keys/{id}', 'patch'>
+export type WebhookEvent = Row<Answer<'/v1/admin/webhook-events', 'get'>['data']>
+export type Webhook = Row<Answer<'/v1/admin/webhooks', 'get'>['data']>
+export type WebhookCreated = Data<Answer<'/v1/admin/webhooks', 'post', 201>>
+export type WebhookCreate = Input<'/v1/admin/webhooks', 'post'>
+export type WebhookPatch = Input<'/v1/admin/webhooks/{id}', 'patch'>
+export type Delivery = Row<Answer<'/v1/admin/webhooks/{id}/deliveries', 'get'>['data']>
+export type DeliveryDetail = Data<Answer<'/v1/admin/webhook-deliveries/{id}', 'get'>>
+export type MessageRow = Row<Answer<'/v1/admin/messages', 'get'>['data']>
+export type AuditEntry = Row<Answer<'/v1/admin/audit-logs', 'get'>['data']>
+export type Onboarding = Data<Answer<'/v1/admin/onboarding', 'get'>>
+export type LiveMode = Data<Answer<'/v1/admin/live-mode', 'get'>>
+
 export type StockAdjust = Input<'/v1/admin/inventory/adjust', 'post'>
 export type StockResult = Data<Answer<'/v1/admin/inventory/adjust', 'post'>>
 
