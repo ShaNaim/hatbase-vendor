@@ -1,4 +1,6 @@
 import { expect, request as pwRequest, test as base, type Page } from '@playwright/test'
+import { MAILPIT, mailTo, seenMessages, whatsappMailbox } from './support/mailpit'
+import { noHorizontalScroll } from './support/shop'
 
 /**
  * Customer accounts against the REAL local API and its worker, on the rehearsal store.
@@ -29,7 +31,6 @@ const API = (process.env.NEXT_PUBLIC_HAATBASE_API_URL || 'http://localhost:4000'
   '',
 )
 const KEY = process.env.NEXT_PUBLIC_HAATBASE_PUBLISHABLE_KEY as string
-const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8025'
 const TEST_PHONE = process.env.E2E_TEST_PHONE
 const TEST_EMAIL = process.env.E2E_TEST_EMAIL
 const PLENTY = 'diya-set-of-6'
@@ -73,9 +74,6 @@ async function signIn(page: Page, email: string, next?: string) {
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).last().click()
 }
-
-const noHorizontalScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
 async function fillAddress(
   page: Page,
@@ -457,44 +455,6 @@ test('a signed-out shopper sent to sign-in from a heart comes back to the produc
 
 // ---- needs a verified test recipient (API_FEEDBACK 40) ------------------------------------
 
-/** Ids of the messages to `address` that are already in Mailpit, so a new code can be told apart. */
-async function seenMessages(address: string): Promise<Set<string>> {
-  const found = (await (
-    await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}&limit=50`)
-  ).json()) as { messages?: { ID: string }[] }
-  return new Set((found.messages ?? []).map((m) => m.ID))
-}
-
-/**
- * The first code found in a message to `address`, newest first. Messages whose id is in `used`
- * are skipped, and the id of the message a code comes from is added to it, so a second call
- * waits for a NEWER message instead of reading the first one again.
- */
-async function mailTo(
-  address: string,
-  pattern: RegExp,
-  used: Set<string> = new Set(),
-): Promise<string | null> {
-  for (let i = 0; i < 30; i++) {
-    const found = (await (
-      await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}&limit=10`)
-    ).json()) as { messages?: { ID: string }[] }
-    for (const { ID } of found.messages ?? []) {
-      if (used.has(ID)) continue
-      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${ID}`)).json()) as {
-        Text: string
-      }
-      const hit = pattern.exec(msg.Text)?.[1]
-      if (hit) {
-        used.add(ID)
-        return hit
-      }
-    }
-    await new Promise((r) => setTimeout(r, 1000))
-  }
-  return null
-}
-
 test('sign in with a code on WhatsApp', async ({ page }) => {
   test.skip(
     !TEST_PHONE,
@@ -503,7 +463,7 @@ test('sign in with a code on WhatsApp', async ({ page }) => {
   await page.goto('/en/account/login')
   await page.getByRole('tab', { name: 'Code on WhatsApp' }).click()
   await page.getByLabel('Phone number').fill(TEST_PHONE as string)
-  const mailbox = `${(TEST_PHONE as string).replace(/\D/g, '')}@whatsapp.devsink.local`
+  const mailbox = whatsappMailbox(TEST_PHONE as string)
   // Only a message that arrives after this point: an older one holds an earlier code.
   const used = await seenMessages(mailbox)
   await page.getByRole('button', { name: 'Send me a code' }).click()

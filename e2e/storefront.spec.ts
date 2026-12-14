@@ -1,4 +1,5 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base } from '@playwright/test'
+import { noHorizontalScroll } from './support/shop'
 
 /** Every test fails on a console error or a failed page load. */
 const test = base.extend<{ errors: string[] }>({
@@ -13,10 +14,6 @@ const test = base.extend<{ errors: string[] }>({
 // The seeded rehearsal store (pnpm seed:catalog) has these.
 const CATEGORY = 'clay'
 const PRODUCT_WITH_VARIANTS = 'nakshi-kantha-throw'
-
-async function noHorizontalScroll(page: Page) {
-  return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-}
 
 test('home, category, product, variant, then Bengali', async ({ page, errors }) => {
   await page.goto('/en')

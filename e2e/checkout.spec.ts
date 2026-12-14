@@ -1,4 +1,6 @@
 import { expect, test as base, type Page, type Request } from '@playwright/test'
+import { seenMessages, whatsappCode, whatsappMailbox } from './support/mailpit'
+import { addToCart, fillCheckout, noHorizontalScroll } from './support/shop'
 
 /**
  * Cart, checkout, order and tracking against the REAL local API and its worker.
@@ -19,7 +21,6 @@ const test = base.extend<{ errors: string[] }>({
   },
 })
 
-const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8025'
 const API = (process.env.NEXT_PUBLIC_HAATBASE_API_URL || 'http://localhost:4000').replace(
   /\/+$/,
   '',
@@ -29,26 +30,6 @@ const TEST_PHONE = process.env.E2E_TEST_PHONE
 const PLENTY = 'diya-set-of-6'
 const SCARCE = 'jute-laundry-basket'
 const SOLD_OUT = 'large-black-clay-lamp'
-
-const noHorizontalScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
-
-async function addToCart(page: Page, slug: string, quantity = 1) {
-  await page.goto(`/en/product/${slug}`)
-  if (quantity > 1) {
-    await page.getByRole('textbox', { name: 'Quantity' }).fill(String(quantity))
-  }
-  await page.getByRole('button', { name: 'Add to cart' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'to your cart' })).toBeVisible()
-}
-
-async function fillCheckout(page: Page, phone = '01712345678') {
-  await page.getByLabel('Phone number').fill(phone)
-  await page.getByLabel('Full name').fill('Rahim Uddin')
-  await page.getByLabel('Address', { exact: true }).fill('House 12, Road 3, Dhanmondi')
-  await page.getByLabel('District').selectOption('Dhaka')
-  await expect(page.getByRole('radio', { name: /Standard delivery/ })).toBeChecked()
-}
 
 function checkoutRequests(page: Page) {
   const seen: { key: string | undefined; status?: number; replayed?: boolean }[] = []
@@ -88,40 +69,6 @@ async function backToShop(page: Page, orderId: string) {
     })
     await page.goto(`/en/order/${orderId}?returned=1`)
   }
-}
-
-function mailboxOf(phone: string): string {
-  return `${phone.replace(/\D/g, '')}@whatsapp.devsink.local`
-}
-
-async function messageIds(phone: string): Promise<Set<string>> {
-  const found = (await (
-    await fetch(
-      `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${mailboxOf(phone)}`)}&limit=50`,
-    )
-  ).json()) as { messages?: { ID: string }[] }
-  return new Set((found.messages ?? []).map((m) => m.ID))
-}
-
-/** The code in the newest message to `phone` that is not in `seen` (older messages hold older codes). */
-async function whatsappCode(phone: string, seen: Set<string>): Promise<string | null> {
-  for (let i = 0; i < 30; i++) {
-    const found = (await (
-      await fetch(
-        `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${mailboxOf(phone)}`)}&limit=10`,
-      )
-    ).json()) as { messages?: { ID: string }[] }
-    const id = found.messages?.find((m) => !seen.has(m.ID))?.ID
-    if (id) {
-      const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${id}`)).json()) as {
-        Text: string
-      }
-      const code = /\b(\d{6})\b/.exec(msg.Text)?.[1]
-      if (code) return code
-    }
-    await new Promise((r) => setTimeout(r, 1000))
-  }
-  return null
 }
 
 test('add to cart, change the quantity, use a coupon, remove it', async ({ page, errors }) => {
@@ -207,7 +154,7 @@ test('cash on delivery to Dhaka, wrong code, then the right one', async ({ page,
   await fillCheckout(page, TEST_PHONE ?? '01712345678')
   await expect(page.getByRole('radio', { name: /Cash on delivery/ })).toBeChecked()
   // Messages already there hold codes for earlier orders.
-  const seen = TEST_PHONE ? await messageIds(TEST_PHONE) : new Set<string>()
+  const seen = TEST_PHONE ? await seenMessages(whatsappMailbox(TEST_PHONE)) : new Set<string>()
   await page.getByRole('button', { name: 'Place order' }).click()
 
   await expect(page).toHaveURL(/\/en\/order\/[0-9a-f-]{36}$/)
