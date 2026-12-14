@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { paisaToInput, parseCount, parsePaisa } from './money'
 import { parseTags, SLUG } from './product-logic'
+import { translationsPatch } from './settings-common'
 import type { ProductCreate, ProductDetail, ProductPatch } from './types'
 
 /**
@@ -126,11 +127,12 @@ export function formValuesOf(p: ProductDetail): ProductFormValues {
 
 const orNull = (s: string) => (s === '' ? null : s)
 
-/** Fields shared by create and update. `translations` only when a Bengali field is filled. */
-function shared(v: ProductFormValues, multiLanguage: boolean) {
-  const bn: { title?: string; description?: string } = {}
-  if (v.bnTitle) bn.title = v.bnTitle
-  if (v.bnDescription.trim()) bn.description = v.bnDescription
+/** Fields shared by create and update. An update passes the product, so cleared Bengali text goes. */
+function shared(
+  v: ProductFormValues,
+  multiLanguage: boolean,
+  current?: Pick<ProductDetail, 'translations'>,
+) {
   return {
     title: v.title,
     status: v.status,
@@ -138,7 +140,11 @@ function shared(v: ProductFormValues, multiLanguage: boolean) {
     tags: parseTags(v.tags),
     categoryIds: v.categoryIds,
     seo: { title: orNull(v.seoTitle), description: orNull(v.seoDescription) },
-    ...(multiLanguage && Object.keys(bn).length > 0 ? { translations: { bn } } : {}),
+    ...translationsPatch(
+      { title: v.bnTitle, description: v.bnDescription },
+      multiLanguage,
+      current?.translations,
+    ),
   }
 }
 
@@ -177,7 +183,7 @@ export function toPatchBody(
   multiLanguage: boolean,
 ): ProductPatch {
   const body: Record<string, unknown> = {
-    ...shared(v, multiLanguage),
+    ...shared(v, multiLanguage, product),
     slug: v.slug || product.slug,
   }
   if (product.options.length === 0) {

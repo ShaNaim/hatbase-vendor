@@ -48,7 +48,7 @@ function DetailsForm({ collection }: { collection: CollectionRow }) {
   const { errors } = formState
   const save = useStaffMutation({
     mutationFn: (v: CollectionFormValues) =>
-      staff.patch(`collections/${collection.id}`, toCollectionBody(v, multiLanguage)),
+      staff.patch(`collections/${collection.id}`, toCollectionBody(v, multiLanguage, collection)),
     success: 'Collection saved.',
     invalidate: [['collections']],
   })

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { parseCount } from './money'
 import { SLUG } from './product-logic'
+import { translationsPatch } from './settings-common'
 import type { CategoryNode, CollectionRow } from './types'
 
 const slugField = z
@@ -50,20 +51,23 @@ export function categoryFormValues(c: CategoryNode): CategoryFormValues {
   }
 }
 
-function bnBlock(fields: Record<string, string>, multiLanguage: boolean) {
-  const bn = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== ''))
-  return multiLanguage && Object.keys(bn).length > 0 ? { translations: { bn } } : {}
-}
-
 /** Create or update body. `parentId` is null for a top-level category, which is how a move to the top is said. */
-export function toCategoryBody(v: CategoryFormValues, multiLanguage: boolean) {
+export function toCategoryBody(
+  v: CategoryFormValues,
+  multiLanguage: boolean,
+  current?: Pick<CategoryNode, 'translations'>,
+) {
   return {
     name: v.name,
     ...(v.slug ? { slug: v.slug } : {}),
     parentId: v.parentId === '' ? null : v.parentId,
     description: v.description === '' ? null : v.description,
     ...(v.sort !== '' ? { sort: parseCount(v.sort, 100000) as number } : {}),
-    ...bnBlock({ name: v.bnName, description: v.bnDescription }, multiLanguage),
+    ...translationsPatch(
+      { name: v.bnName, description: v.bnDescription },
+      multiLanguage,
+      current?.translations,
+    ),
   }
 }
 
@@ -98,12 +102,20 @@ export function collectionFormValues(c: CollectionRow): CollectionFormValues {
   }
 }
 
-export function toCollectionBody(v: CollectionFormValues, multiLanguage: boolean) {
+export function toCollectionBody(
+  v: CollectionFormValues,
+  multiLanguage: boolean,
+  current?: Pick<CollectionRow, 'translations'>,
+) {
   return {
     title: v.title,
     ...(v.slug ? { slug: v.slug } : {}),
     description: v.description === '' ? null : v.description,
     ...(v.sort !== '' ? { sort: parseCount(v.sort, 100000) as number } : {}),
-    ...bnBlock({ title: v.bnTitle, description: v.bnDescription }, multiLanguage),
+    ...translationsPatch(
+      { title: v.bnTitle, description: v.bnDescription },
+      multiLanguage,
+      current?.translations,
+    ),
   }
 }

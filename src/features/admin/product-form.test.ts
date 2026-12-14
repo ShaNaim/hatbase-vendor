@@ -132,6 +132,15 @@ describe('form values and PATCH body', () => {
       expect(k in body).toBe(false)
     expect(body.title).toBe('Clay Diya')
   })
+  it('clears the Bengali text when its boxes are emptied, and keeps the rest of the map', () => {
+    const p = product()
+    const cleared = { ...formValuesOf(p), bnTitle: '', bnDescription: '' }
+    expect(toPatchBody(cleared, p, true).translations).toEqual({})
+    const two = product({ translations: { en: { title: 'Diya' }, bn: { title: 'প্রদীপ' } } })
+    expect(toPatchBody(cleared, two, true).translations).toEqual({ en: { title: 'Diya' } })
+    // A plan without Bengali hides the boxes, so the stored text is left alone.
+    expect('translations' in toPatchBody(cleared, p, false)).toBe(false)
+  })
   it('keeps the current slug when the box is emptied', () => {
     const p = product()
     expect((toPatchBody({ ...formValuesOf(p), slug: '' }, p, false) as { slug: string }).slug).toBe(

@@ -55,7 +55,7 @@ function CategoryDialog({
   const choices = useMemo(() => parentChoices(tree, node?.id), [tree, node?.id])
   const save = useStaffMutation({
     mutationFn: async (values: CategoryFormValues) => {
-      const body = toCategoryBody(values, multiLanguage)
+      const body = toCategoryBody(values, multiLanguage, node)
       return node ? staff.patch(`categories/${node.id}`, body) : staff.post('categories', body)
     },
     success: node ? 'Category saved.' : 'Category created.',

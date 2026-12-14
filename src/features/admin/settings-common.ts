@@ -87,6 +87,21 @@ export function mergeTranslations(
   return out
 }
 
+/**
+ * The `translations` part of a catalog body. A create leaves it out when there is no Bengali
+ * text. An update passes the stored map as `current` and always sends the result, even `{}`:
+ * leaving it out would keep the old text after staff emptied the boxes.
+ */
+export function translationsPatch(
+  fields: Readonly<Record<string, string>>,
+  multiLanguage: boolean,
+  current?: Parameters<typeof mergeTranslations>[0],
+): { translations?: Translations } {
+  if (!multiLanguage) return {}
+  const translations = mergeTranslations(current, BN, fields)
+  return current || Object.keys(translations).length > 0 ? { translations } : {}
+}
+
 export function sameTranslations(a: Translations, b: Translations): boolean {
   return JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b))
 }

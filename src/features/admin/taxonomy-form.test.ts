@@ -37,6 +37,14 @@ describe('category form', () => {
     expect(toCategoryBody(v, true)).toMatchObject({ translations: { bn: { name: 'রান্নাঘর' } } })
     expect('translations' in toCategoryBody(v, false)).toBe(false)
   })
+  it('clears the Bengali text of a saved category when its boxes are emptied', () => {
+    const current = { translations: { bn: { name: 'রান্নাঘর', description: 'সব' } } }
+    expect(toCategoryBody(ok, true, current)).toMatchObject({ translations: {} })
+    expect(toCategoryBody({ ...ok, bnName: 'রান্না' }, true, current).translations).toEqual({
+      bn: { name: 'রান্না' },
+    })
+    expect('translations' in toCategoryBody(ok, false, current)).toBe(false)
+  })
   it('fills the form from a category', () => {
     const c = {
       name: 'A',
@@ -70,5 +78,10 @@ describe('collection form', () => {
       description: null,
       translations: { bn: { title: 'উপহার' } },
     })
+  })
+  it('clears the Bengali text of a saved collection when its boxes are emptied', () => {
+    const v = { ...emptyCollectionForm, title: 'Gifts' }
+    const current = { translations: { bn: { title: 'উপহার' } } }
+    expect(toCollectionBody(v, true, current).translations).toEqual({})
   })
 })
