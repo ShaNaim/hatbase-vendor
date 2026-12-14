@@ -58,7 +58,8 @@ describe('usageMeter', () => {
       text: 'Not counted yet',
     })
   })
-  it('shows a unit, and a limit of zero as not included', () => {
+  it('shows a unit (but not the word count), and a limit of zero as not included', () => {
+    expect(usageMeter(row({ unit: 'count' })).text).toBe('10 of 50')
     expect(usageMeter(row({ unit: 'gb', limit: 5, used: 1.234 })).text).toBe('1.23 of 5 GB')
     expect(usageMeter(row({ limit: 0, used: 0 }))).toMatchObject({
       state: 'ok',

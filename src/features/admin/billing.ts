@@ -37,7 +37,7 @@ export type Meter = {
 export const NEAR_LIMIT = 0.8
 
 export function unitLabel(unit: string | null): string {
-  if (!unit) return ''
+  if (!unit || unit === 'count') return ''
   return unit === 'gb' ? ' GB' : ` ${unit}`
 }
 

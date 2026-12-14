@@ -321,7 +321,7 @@ function PlansGrid({
             <li
               key={plan.slug}
               data-testid="plan"
-              className={`flex flex-col rounded-md border-2 p-4 ${plan.isCurrent ? 'border-accent' : 'border-border'}`}
+              className={`flex min-w-0 flex-col break-words rounded-md border-2 p-4 ${plan.isCurrent ? 'border-accent' : 'border-border'}`}
             >
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-lg font-bold">{plan.name}</h3>
@@ -357,6 +357,7 @@ function PlansGrid({
                   <Button
                     type="button"
                     variant={kind === 'downgrade' ? 'outline' : 'default'}
+                    className="h-auto max-w-full whitespace-normal text-left"
                     onClick={() => onAsk(action)}
                   >
                     {sub

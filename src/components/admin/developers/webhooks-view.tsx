@@ -311,7 +311,7 @@ function WebhookForm({
       <Field
         label="Address"
         required
-        hint="A public https address that accepts POST requests."
+        hint="A public https address that accepts POST requests. (http is accepted only outside production.)"
         error={errors.url?.message}
       >
         {(c) => (

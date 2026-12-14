@@ -36,7 +36,12 @@ export function ConfirmationDialog({
             <Button type="button" variant="ghost" onClick={onClose}>
               Not now
             </Button>
-            <Button type="button" disabled={busy} onClick={() => onConfirm(confirmation)}>
+            <Button
+              type="button"
+              className="h-auto max-w-full whitespace-normal text-left"
+              disabled={busy}
+              onClick={() => onConfirm(confirmation)}
+            >
               {busy ? 'Working…' : confirmation.confirmLabel}
             </Button>
           </div>

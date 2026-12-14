@@ -164,11 +164,7 @@ export const webhookSchema = z.object({
     .string()
     .trim()
     .min(1, 'Enter the address Haatbase should send events to.')
-    .refine(isHttpUrl, 'Enter a web address starting with https://.')
-    .refine(
-      (v) => !isHttpUrl(v) || new URL(v).protocol === 'https:',
-      'The address must start with https://.',
-    ),
+    .refine(isHttpUrl, 'Enter a web address starting with https://.'),
   description: z.string().trim().max(500, 'The description can have at most 500 characters.'),
   events: z
     .array(z.string())

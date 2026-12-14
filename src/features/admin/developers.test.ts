@@ -157,9 +157,11 @@ describe('key forms', () => {
 
 describe('webhook forms', () => {
   const ok = { url: 'https://example.com/h', description: '', events: ['ping'], enabled: true }
-  it('needs an https address and at least one event', () => {
+  it('needs a web address and at least one event', () => {
     expect(webhookSchema.safeParse(ok).success).toBe(true)
-    expect(webhookSchema.safeParse({ ...ok, url: 'http://example.com' }).success).toBe(false)
+    // `http` is the API's call: it accepts it outside production, and refuses it in production.
+    expect(webhookSchema.safeParse({ ...ok, url: 'http://example.com' }).success).toBe(true)
+    expect(webhookSchema.safeParse({ ...ok, url: 'ftp://example.com' }).success).toBe(false)
     expect(webhookSchema.safeParse({ ...ok, url: 'example.com' }).success).toBe(false)
     expect(webhookSchema.safeParse({ ...ok, events: [] }).error?.issues[0]?.message).toBe(
       'Choose at least one event.',
