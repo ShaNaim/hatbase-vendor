@@ -4,3 +4,4 @@ pnpm-lock.yaml
 openapi
 src/lib/haatbase/schema.d.ts
 coverage
+lighthouse-reports
