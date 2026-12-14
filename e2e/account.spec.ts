@@ -556,9 +556,26 @@ test('verify the email with the code from the email', async ({ page }) => {
   if (await page.getByRole('heading', { name: 'Please verify your email' }).isHidden()) {
     test.skip(true, `${email} is already verified, so there is nothing to verify.`)
   }
+  // The code is in the email sent at registration (reset emails also say "Your code:"). It
+  // lasts 24 hours and the API cannot send another (API_FEEDBACK 41), so an older account
+  // can no longer be verified this way.
+  const found = (await (
+    await fetch(
+      `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email} subject:"Verify your email"`)}&limit=1`,
+    )
+  ).json()) as { messages?: { ID: string; Created: string }[] }
+  const latest = found.messages?.[0]
+  expect(latest, `no verification email reached ${email} in Mailpit`).toBeDefined()
+  test.skip(
+    Date.now() - Date.parse((latest as { Created: string }).Created) > 23 * 60 * 60 * 1000,
+    `The verification email to ${email} is more than a day old, so its code has expired, and the API cannot send a new one (API_FEEDBACK 41).`,
+  )
+  const msg = (await (await fetch(`${MAILPIT}/api/v1/message/${latest?.ID}`)).json()) as {
+    Text: string
+  }
+  const code = /Your code:\s*(\S+)/.exec(msg.Text)?.[1]
+  expect(code, `no code in the verification email to ${email}`).toBeDefined()
   await page.getByRole('link', { name: 'Enter the code' }).click()
-  const code = await mailTo(email, /Your code:\s*(\S+)/)
-  expect(code, `no verification email reached ${email} in Mailpit`).not.toBeNull()
   await page.getByLabel('Code from the email').fill(code as string)
   await page.getByRole('button', { name: 'Verify email' }).click()
   await expect(page.getByText('Your email is verified')).toBeVisible()
