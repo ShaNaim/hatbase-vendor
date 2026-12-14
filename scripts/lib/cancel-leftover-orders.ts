@@ -16,11 +16,33 @@ type OrderPage = {
 
 const STILL_OPEN = ['pending', 'confirmed'] as const
 const MAX_PAGES = 20
+/**
+ * The API limits each staff member to a number of calls per minute (the plan's
+ * `api.rate_limit_per_minute`), and a whole e2e run can use it up just before the teardown.
+ * A 429 is waited out and tried again, a few times.
+ */
+const RETRIES_ON_429 = 3
+const WAIT_ON_429_MS = 20_000
+
+async function patiently(
+  call: () => Promise<{ status: number; body: unknown }>,
+  wait: (ms: number) => Promise<void>,
+): Promise<{ status: number; body: unknown }> {
+  let res = await call()
+  for (let i = 0; i < RETRIES_ON_429 && res.status === 429; i++) {
+    await wait(WAIT_ON_429_MS)
+    res = await call()
+  }
+  return res
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export async function cancelLeftoverOrders(
   api: StaffCalls,
   startedAt: string,
   log: (line: string) => void = console.warn,
+  wait: (ms: number) => Promise<void> = sleep,
 ): Promise<{ found: number; cancelled: string[]; failed: string[] }> {
   const result = { found: 0, cancelled: [] as string[], failed: [] as string[] }
   const ids = new Map<string, string>()
@@ -30,7 +52,7 @@ export async function cancelLeftoverOrders(
       for (let i = 0; i < MAX_PAGES; i++) {
         const qs = new URLSearchParams({ status, createdFrom: startedAt, limit: '100' })
         if (cursor) qs.set('cursor', cursor)
-        const res = await api.get(`orders?${qs}`)
+        const res = await patiently(() => api.get(`orders?${qs}`), wait)
         if (res.status !== 200) {
           log(
             `e2e teardown: could not list ${status} orders (${res.status}); nothing cancelled for them.`,
@@ -49,10 +71,14 @@ export async function cancelLeftoverOrders(
   result.found = ids.size
   for (const [id, label] of ids) {
     try {
-      const res = await api.post(`orders/${id}/transition`, {
-        to: 'cancelled',
-        note: 'Cancelled by the e2e teardown to release its stock.',
-      })
+      const res = await patiently(
+        () =>
+          api.post(`orders/${id}/transition`, {
+            to: 'cancelled',
+            note: 'Cancelled by the e2e teardown to release its stock.',
+          }),
+        wait,
+      )
       if (res.status === 200) result.cancelled.push(id)
       else {
         result.failed.push(id)

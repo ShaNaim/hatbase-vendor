@@ -93,4 +93,27 @@ describe('cancelLeftoverOrders', () => {
     expect(r.found).toBe(0)
     expect(log).toHaveBeenCalledWith(expect.stringContaining('down'))
   })
+
+  it('waits out a 429 and tries again, and gives up after a few tries', async () => {
+    let calls = 0
+    const { api } = fake({
+      get: async (path) =>
+        new URLSearchParams(path.split('?')[1]).get('status') === 'pending'
+          ? page(['p1', 'p2'])
+          : page([]),
+      post: async (path) => {
+        calls++
+        if (path.includes('p1'))
+          return calls < 3 ? { status: 429, body: {} } : { status: 200, body: {} }
+        return { status: 429, body: {} }
+      },
+    })
+    const wait = vi.fn(async () => {})
+    const log = vi.fn()
+    const r = await cancelLeftoverOrders(api, '2026-12-09T10:00:00.000Z', log, wait)
+    expect(r.cancelled).toEqual(['p1'])
+    expect(r.failed).toEqual(['p2'])
+    // p1: two waits; p2: three waits, then it gives up.
+    expect(wait).toHaveBeenCalledTimes(5)
+  })
 })
