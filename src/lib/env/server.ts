@@ -9,16 +9,33 @@ const schema = z.object({
   HAATBASE_SECRET_KEY: optionalString(
     z.string().startsWith('sk_test_', { error: 'HAATBASE_SECRET_KEY must start with "sk_test_"' }),
   ),
+  // Signing secret(s) of the webhook endpoint made in Developers. A comma-separated list lets a
+  // rotation overlap: the old and the new secret both work until the old one is removed.
+  HAATBASE_WEBHOOK_SECRET: z.preprocess(
+    (v) =>
+      typeof v === 'string'
+        ? v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
+    z.array(
+      z.string().startsWith('whsec_', {
+        error: 'HAATBASE_WEBHOOK_SECRET must start with "whsec_" (several may be comma-separated)',
+      }),
+    ),
+  ),
 })
 
-export type ServerEnv = { secretKey: string | undefined }
+export type ServerEnv = { secretKey: string | undefined; webhookSecrets: string[] }
 
 /** Pure parser, exported for tests. */
 export function parseServerEnv(raw: Record<string, string | undefined>): ServerEnv {
   const env = parseEnv(schema, raw)
-  return { secretKey: env.HAATBASE_SECRET_KEY }
+  return { secretKey: env.HAATBASE_SECRET_KEY, webhookSecrets: env.HAATBASE_WEBHOOK_SECRET }
 }
 
 export const serverEnv: ServerEnv = parseServerEnv({
   HAATBASE_SECRET_KEY: process.env.HAATBASE_SECRET_KEY,
+  HAATBASE_WEBHOOK_SECRET: process.env.HAATBASE_WEBHOOK_SECRET,
 })

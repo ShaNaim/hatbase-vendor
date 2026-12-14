@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { E2E_WEBHOOK_SECRET } from './e2e/webhook-secret'
 
 /**
  * End-to-end tests run against a production build and the REAL local Haatbase
@@ -25,6 +26,10 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 240_000,
     // Canonical links and the sitemap use this, so they match the test server.
-    env: { NEXT_PUBLIC_SITE_URL: BASE_URL },
+    env: {
+      NEXT_PUBLIC_SITE_URL: BASE_URL,
+      // A fixed, fake secret for the webhook receiver test. Never one from the API.
+      HAATBASE_WEBHOOK_SECRET: E2E_WEBHOOK_SECRET,
+    },
   },
 })

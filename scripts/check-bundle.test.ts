@@ -28,6 +28,17 @@ describe('scanBundle', () => {
     expect(JSON.stringify(findings)).not.toContain(planted)
   })
 
+  it('finds a webhook signing secret, but not the bare prefix or the fake e2e one', async () => {
+    await writeFile(path.join(dir, 'chunks', 'e.js'), 'startsWith("whsec_")')
+    expect(await scanBundle(dir)).toEqual([])
+    const planted = 'whsec_' + 'a1B2c3D4e5F6g7H8'
+    await writeFile(path.join(dir, 'chunks', 'f.js'), `var s="${planted}";`)
+    const findings = await scanBundle(dir)
+    expect(findings).toHaveLength(1)
+    expect(findings[0]).toMatchObject({ reason: 'webhook secret' })
+    expect(JSON.stringify(findings)).not.toContain(planted)
+  })
+
   it('finds a live key too', async () => {
     await writeFile(path.join(dir, 'chunks', 'c.js'), 'x="sk_live_' + 'Zz9Yy8Xx7Ww6"')
     expect(await scanBundle(dir)).toHaveLength(1)

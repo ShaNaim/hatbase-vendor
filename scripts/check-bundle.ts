@@ -1,6 +1,6 @@
 /**
  * Post-build guard: fails if anything the build would send to a browser contains
- * a secret API key: the bundle (.next/static) and prerendered pages (the HTML
+ * a secret API key or a webhook signing secret: the bundle (.next/static) and prerendered pages (the HTML
  * and RSC files in .next/server, whose server code is left out on purpose).
  * Runs as part of `pnpm build`.
  *
@@ -13,8 +13,13 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const KEY_SHAPE = /sk_(?:test|live)_[A-Za-z0-9_-]{10,}/
+/** A webhook signing secret (`whsec_...`) is as server-only as a secret key. */
+const WEBHOOK_SECRET_SHAPE = /whsec_[A-Za-z0-9_-]{10,}/
 
-export type Finding = { file: string; reason: 'key-shaped string' | 'HAATBASE_SECRET_KEY value' }
+export type Finding = {
+  file: string
+  reason: 'key-shaped string' | 'webhook secret' | 'HAATBASE_SECRET_KEY value'
+}
 
 async function* walk(dir: string): AsyncGenerator<string> {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -38,6 +43,7 @@ export async function scanBundle(
     if (!include(file)) continue
     const text = await readFile(file, 'utf8')
     if (KEY_SHAPE.test(text)) findings.push({ file, reason: 'key-shaped string' })
+    if (WEBHOOK_SECRET_SHAPE.test(text)) findings.push({ file, reason: 'webhook secret' })
     if (secret && text.includes(secret))
       findings.push({ file, reason: 'HAATBASE_SECRET_KEY value' })
   }
@@ -63,10 +69,10 @@ async function main() {
     ...(await scanBundle(path.join(next, 'server', 'app'), secret, isPrerendered)),
   ]
   if (findings.length > 0) {
-    console.error('A secret API key is present in files sent to the browser:')
+    console.error('A secret (API key or webhook secret) is present in files sent to the browser:')
     for (const f of findings)
       console.error(`  ${path.relative(process.cwd(), f.file)}: ${f.reason}`)
-    console.error('Secret keys belong in server code only. Do not use NEXT_PUBLIC_ for them.')
+    console.error('Secrets belong in server code only. Do not use NEXT_PUBLIC_ for them.')
     process.exit(1)
   }
   console.log('check-bundle: no secret keys in the bundle or prerendered pages')
