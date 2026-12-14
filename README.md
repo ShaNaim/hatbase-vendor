@@ -307,7 +307,7 @@ Specs: `storefront`, `checkout`, `account`, `admin`, `orders`, `settings`, `deve
 `e2e/journey.spec.ts` is the whole story in one serial run, in three tests:
 
 1. **The shopper**, in a fresh browser context shaped like a Pixel 7 phone, opens the home page, goes to the shop, opens a product (`diya-set-of-6`, which has plenty of stock), adds it to the cart, opens the cart, goes to checkout, fills the address with `E2E_TEST_PHONE`, chooses cash on delivery, places the order, reads the new code from Mailpit (only a message that arrived after the order, so an older code is never used) and confirms. The order page then shows the order number and "Your order is confirmed".
-2. **Staff**, in a context that uses the saved session `e2e/.auth/staff.json`, find that order in `/admin/orders`, open it, confirm it by hand if the code had not already done so, add a shipment and see the order **Shipped**.
+2. **Staff**, in a context that uses the saved session `e2e/.auth/staff.json`, find that order in `/admin/orders`, open it, check the code has already confirmed it, add a shipment and see the order **Shipped**.
 3. **The shopper** reloads the order page and sees it shipped with the tracking number, then finds it again on `/track` with the order number and phone.
 
 It makes one cart, so do not run it in a loop. It is skipped, with a reason, when `E2E_TEST_PHONE` is not set, when there is no saved staff session (run `e2e/admin.spec.ts` first), or when the product is out of stock. A shipped order uses its stock for good, and the spec never restocks.

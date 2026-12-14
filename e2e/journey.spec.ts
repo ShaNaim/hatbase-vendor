@@ -8,12 +8,12 @@ import { fillCheckout } from './support/shop'
  *
  *   1. A shopper on a phone browses, adds a product to the cart, pays cash on delivery and
  *      confirms the order with the code sent on WhatsApp.
- *   2. Staff find that order, confirm it, add a shipment and see it Shipped.
+ *   2. Staff find that order, already confirmed by the code, add a shipment and see it Shipped.
  *   3. The shopper tracks the order and sees it shipped.
  *
  * Needs E2E_TEST_PHONE (a verified test recipient; its WhatsApp messages land in Mailpit) and the
- * staff sign-in (E2E_STAFF_EMAIL, E2E_STAFF_PASSWORD; global setup of the staff specs saves
- * e2e/.auth/staff.json). A shipped order keeps its stock for good, so the product is one with
+ * staff sign-in (E2E_STAFF_EMAIL, E2E_STAFF_PASSWORD; admin.spec.ts signs in
+ * and saves e2e/.auth/staff.json). A shipped order keeps its stock for good, so the product is one with
  * plenty of stock, and the run is skipped when it is sold out. It makes one cart (the API allows
  * 30 per IP per 10 minutes), so do not run it in a loop.
  */
@@ -121,13 +121,9 @@ test.describe('the journey: shop, order on a phone, staff ship it', () => {
       staff.getByRole('heading', { name: `Order #${orderNumber}`, level: 1 }),
     ).toBeVisible()
 
-    // The customer's code already confirmed it; otherwise staff confirm it by hand.
+    // The shopper's code confirmed it, so staff are offered the moves of a confirmed order.
     const status = staff.getByRole('region', { name: 'Status' })
-    const byHand = status.getByRole('button', { name: 'Confirm by hand' })
-    if (await byHand.isVisible()) {
-      await byHand.click()
-      await expect(staff.getByText('Order confirmed.')).toBeVisible()
-    }
+    await expect(status.getByRole('button')).toHaveText(['Start processing', 'Cancel order'])
 
     await staff.getByRole('button', { name: 'Add shipment' }).click()
     const dialog = staff.getByRole('dialog')
